@@ -1,3 +1,32 @@
+# Gaia RTS · Nuova partita, eroi e villaggi liberi — 30 novembre 2026
+
+**[Avvia la nuova versione](https://czekuns.github.io/Viral/gaia-rts/authentic.html)**
+
+Il gioco non parte più con una città già edificata né con una squadra in guerra. Scegli fra gli **otto eroi originali** di FFIX (Gidan/Zidane, Vivi, Steiner, Freya, Garnet, Eiko, Quina, Amarant), nasci vicino a una zona collegata al personaggio e puoi fondare **un tuo villaggio vuoto 16×16** su una pianura verificata. Ogni nuovo quartiere richiede espansioni adiacenti 16×16. I 64×64 tile precedenti rimangono un obiettivo di sviluppo, **non** una piattaforma iniziale sopra le montagne.
+
+## Controlli GAM, ripresi dalle reference di CzekUns/verbooze
+
+- **Levetta analogica** in basso a sinistra (stile GAM), con movimento continuo del personaggio rispetto alla visuale, collisione col terreno autentico e telecamera che segue l'eroe. Su PC anche WASD/frecce.
+- **MOD** in alto a sinistra. Toccalo per mostrare tutte le opzioni secondarie in un solo menu scrollabile: fonda villaggio, casa, magazzino, caserma, espansione 16×16, segheria/miniera, centra eroe, zoom, fullscreen, pausa, nuova partita. Quando il menu è aperto, la simulazione è sospesa.
+- **Nuova partita** riapre la selezione dell'eroe e ricomincia con risorse iniziali e nessun edificio; le precedenti costruzioni del prototipo vengono scartate.
+- **Nessuna vecchia barra di cinque azioni, barra laterale e pannello costruzioni** nella visuale di gioco. I modelli FFIX GLB continuano a caricarsi automaticamente, senza più il pannello iniziale di importazione.
+- **Modalità orizzontale su smartphone**, con blocco visivo della verticale; testo non selezionabile; fullscreen sotto MOD.
+
+## Geografia e asset originali
+
+- Le **tre città con coordinate provvisorie nel GLB** sono Lindblum, Alexandria, Burmecia. Gidan nasce presso Lindblum, Garnet e Steiner presso Alexandria, Freya presso Burmecia.
+- **Dali, Madain Sari, Palude dei Qu e Treno** non dispongono ancora di coordinate mappate/validate: Vivi, Eiko, Quina e Amarant usano un'ancora provvisoria esplicitamente dichiarata nella scelta dell'eroe, senza affermare che si trovino nella città canonica.
+- **Abitanti neutrali GLB originali**, caricati in prossimità dell'area selezionata: da Lindblum Baku, Cinna, Marcus e Moogle; da Alexandria Ruby, soldato alessandrino, Morrid e Moogle; da Burmecia Puck, re di Burmecia, Fratley e Moogle. Sono NPC **con nome**, non una popolazione generica creata da zero; i 12 riferimenti sono già nei 70 asset originali di CzekUns/Viral sotto \`gaia-rts/assets/all/\`. Il caricamento avviene dopo la comparsa dell'eroe, uno alla volta; alcuni NPC potrebbero non apparire se il GLB non è disponibile o il terreno non consente il posizionamento.
+- **Fondazione sicura:** \`village-builder.js\` verifica tutti i 256 tile del nuovo lotto con il layer conservativo \`terrain-zoning.js\`, campiona anche l'altezza reale del terreno e rifiuta dislivelli elevati, montagne, mare, coste, neve, aree rocciose e foreste. La prima area è vuota: non genera nessuna casa, strada, piazza o caserma.
+- Gli **edifici esterni di raccolta** sono costruibili solo sui biomi corrispondenti: segheria in foresta e miniera sulla roccia/montagna. È un prototipo semplice senza economia del lavoro completa. Le costruzioni non salvano ancora una campagna persistente al ricaricamento: aprendo la pagina ricompare la scelta dell'eroe.
+- **Attenzione:** l'overworld FFIX non è nato con coordinate edificabili GIS. I biomi sono interpretati da geometria, pendenza e texture del vero GLB, con euristiche ancora da tarare. Non cambiano le texture originali. La presenza di terreno pianeggiante attorno ai luoghi di nascita è soggetta a prova visiva su smartphone.
+
+## QA
+
+\`tests/hero-campaign.test.mjs\`, \`tests/village-builder.test.mjs\`, \`tests/mobile-ui.test.mjs\`, i test del vecchio city-builder, quelli delle animazioni e quelli dei biomi verificano flussi, contenuti e geometrie. La pipeline GitHub Actions controlla anche il pacchetto ZIP originale (mappa e 13 GLB starter). Un deploy riuscito **non equivale a un collaudo WebGL su Android**.
+
+---
+
 # Gaia RTS · Controlli smartphone e terreno protetto (30 novembre 2026)
 
 La versione pubblicata si apre direttamente nel gioco: **non presenta più il pannello iniziale di importazione GLB/ZIP**. Il pacchetto starter originale viene ancora scaricato automaticamente; se non è disponibile viene tentato il recupero da IndexedDB e compare il pulsante **Riprova caricamento**.
