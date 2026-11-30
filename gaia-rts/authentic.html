@@ -13,17 +13,59 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid #d8c48c;backgr
 button:disabled{opacity:.40}
 [hidden]{display:none!important}
 #viewport{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#mod-toggle{position:fixed;top:max(9px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:15;width:49px;height:49px;border-radius:50%;background:#16271fdd;border:2px solid #dac588;color:#f0d59c;font-weight:900;font-size:13px;box-shadow:0 4px 14px #0009}
-#touch-stick{position:fixed;z-index:8;left:max(16px,env(safe-area-inset-left));bottom:max(15px,env(safe-area-inset-bottom));width:clamp(94px,22vw,143px);height:clamp(94px,22vw,143px);border:2px solid #e5d19b8c;border-radius:50%;background:#15241c68;touch-action:none;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px #0008}
-#touch-stick::before{content:"";position:absolute;width:34%;height:34%;border-radius:50%;border:1px solid #e7d29a44}
-#stick-knob{width:42%;height:42%;border:2px solid #ffe9ae;background:linear-gradient(145deg,#829273,#34483b);border-radius:50%;box-shadow:0 4px 0 #101913b8,0 0 15px #0008;pointer-events:none;transform:translate(0,0);will-change:transform}
-#notice{position:fixed;z-index:16;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#172821e8;border:1px solid #bda774;border-radius:6px;max-width:72vw;padding:7px 12px;text-align:center;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s}
+/* Reused Seven Kingdoms HTML Edition visual arrangement:
+   COMANDI expands the MAPPA joystick and a hold-to-modify MOD key. */
+#menu-toggle{position:fixed;z-index:60;top:max(9px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));
+ width:49px;height:49px;border:4px ridge #c4b58f;border-radius:6px;
+ background:radial-gradient(#ede5cb,#b4b09a 80%);color:#4b452e;
+ font:bold 24px Georgia,serif;box-shadow:0 4px 12px #090b0ab8}
+#mobileRtsPad{position:fixed;inset:0;z-index:45;pointer-events:none;font:700 14px Georgia,serif}
+#touchControlsToggle{pointer-events:auto;position:absolute;
+ left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));
+ width:70px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:1px;z-index:4;touch-action:manipulation;
+ border:4px ridge #c4b58f;border-radius:5px;
+ background:radial-gradient(#ede5cb,#b4b09a 80%);color:#4b452e;
+ font:bold 11px Georgia,serif;box-shadow:0 4px 12px #090b0ab8}
+#touchControlsToggle span{font-size:25px;line-height:1}
+#touchControlsToggle small{font:bold 9px Georgia,serif;letter-spacing:.02em}
+#mobileRtsPad.is-open #touchControlsToggle{border-style:inset;background:linear-gradient(#f6e1a9,#b5a06c)}
+#touchJoystick,#touchModifier{pointer-events:auto;position:absolute;
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ -webkit-tap-highlight-color:transparent;transition:opacity .16s ease,visibility .16s ease,transform .16s ease}
+#touchJoystick{width:94px;height:94px;left:max(9px,env(safe-area-inset-left));
+ bottom:calc(max(8px,env(safe-area-inset-bottom)) + 75px);
+ display:flex;align-items:center;justify-content:center;
+ border:4px ridge #c4b58f;border-radius:50%;
+ background:radial-gradient(#aca28a,#534d3e);
+ box-shadow:0 5px 16px #000b;z-index:3}
+#touchJoystick.active{border-color:#ffe5aa;box-shadow:0 0 15px #c9aa64cc}
+.touch-pad-label{position:absolute;top:-20px;color:#f6e4bd;
+ font:700 11px Georgia,serif;text-shadow:0 1px 3px #000;pointer-events:none}
+#touchJoyThumb{height:45px;width:45px;border-radius:50%;
+ display:grid;place-items:center;border:2px solid #e6d2a0;
+ background:linear-gradient(135deg,#c0a87a,#685134);
+ box-shadow:0 2px 5px #000a;color:#382a1d;font-size:25px;pointer-events:none}
+#touchModifier{
+ left:max(24px,calc(env(safe-area-inset-left) + 16px));
+ bottom:calc(max(8px,env(safe-area-inset-bottom)) + 188px);
+ width:65px;height:52px;min-width:0;
+ border:4px ridge #c4b58f;border-radius:5px;
+ background:linear-gradient(#e6dfca,#a4a38e);color:#3d3828;
+ font:bold 15px Georgia,serif;box-shadow:0 5px 16px #000b;z-index:3}
+#touchModifier.active{border-style:inset;background:linear-gradient(#f8e2a8,#b2a06b);color:#2d2b20}
+#mobileRtsPad:not(.is-open) #touchJoystick,
+#mobileRtsPad:not(.is-open) #touchModifier{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(12px)}
+#mobileRtsPad.is-open #touchJoystick,
+#mobileRtsPad.is-open #touchModifier{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+@media (pointer:fine),(orientation:portrait){#mobileRtsPad{display:none!important}}
+#notice{position:fixed;z-index:48;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#172821e8;border:1px solid #bda774;border-radius:6px;max-width:72vw;padding:7px 12px;text-align:center;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 #notice.visible{opacity:1}
-#loading{position:fixed;z-index:20;inset:0;background:#101b20ed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:25px;text-align:center}
+#loading{position:fixed;z-index:85;inset:0;background:#101b20ed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:25px;text-align:center}
 #loading strong{font:26px Georgia,serif;color:#edce84}
 #hint{font-size:13px;color:#e5ddcb}
 #retry{padding:9px 14px;border-radius:7px}
-#menu,#new-game{position:fixed;z-index:25;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#07100bdc;backdrop-filter:blur(5px);touch-action:pan-y}
+#menu,#new-game{position:fixed;z-index:65;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#07100bdc;backdrop-filter:blur(5px);touch-action:pan-y}
 .menu-card{width:min(650px,94vw);max-height:93dvh;overflow-y:auto;touch-action:pan-y;border:2px solid #c5b17c;background:#17261f;padding:15px 18px;border-radius:8px;box-shadow:0 15px 40px #000b}
 .menu-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .menu-head h2{font:24px Georgia,serif;color:#e9cc8e;margin:0}
@@ -38,13 +80,14 @@ button:disabled{opacity:.40}
 .hero-list button{min-height:67px;text-align:left;padding:9px 7px;border-radius:6px}
 .hero-list button strong{display:block;font-size:14px;color:#f7deb0}
 .hero-list button small{display:block;font-size:10px;color:#c5d0c3;line-height:1.3;margin-top:5px}
+#new-game{z-index:75}
 #new-game-status{font-size:12px;color:#f2cc87;margin:8px 0}
 #orientation-warning{display:none}
 @media(orientation:portrait) and (pointer:coarse){
  #orientation-warning{position:fixed;z-index:200;inset:0;background:#101923;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;text-align:center;padding:24px}
 }
 @media(max-height:430px){
- #mod-toggle{width:43px;height:43px}
+ #menu-toggle{width:43px;height:43px}
  .menu-card{padding:9px 13px;max-height:96dvh}
  .menu-head h2{font-size:19px}
  .menu-options button{min-height:39px;padding:5px;font-size:11px}
@@ -57,8 +100,16 @@ button:disabled{opacity:.40}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="viewport" aria-label="Gaia tridimensionale"></canvas>
-<button id="mod-toggle" type="button" aria-label="Apri MOD" aria-expanded="false">MOD</button>
-<div id="touch-stick" role="application" aria-label="Levetta analogica, muovi l'eroe"><div id="stick-knob"></div></div>
+<button id="menu-toggle" type="button" aria-label="Apri menu partita" aria-controls="menu" aria-expanded="false">☰</button>
+<div id="mobileRtsPad" role="group" aria-label="Controlli touchscreen Seven Kingdoms">
+ <button id="touchControlsToggle" type="button" aria-controls="touchJoystick touchModifier"
+  aria-expanded="false" aria-label="Apri levetta e MOD"><span aria-hidden="true">✥</span><small>COMANDI</small></button>
+ <div id="touchJoystick" role="group" aria-label="Levetta analogica per spostare la mappa">
+  <span class="touch-pad-label">MAPPA</span><div id="touchJoyThumb" aria-hidden="true">✥</div>
+ </div>
+ <button id="touchModifier" type="button" aria-pressed="false"
+ aria-label="Tieni premuto per impartire ordini alternativi">MOD</button>
+</div>
 <div id="notice" role="status" aria-live="polite"></div>
 <div id="loading"><strong>GAIA RTS</strong><span id="hint" role="status" aria-live="polite">Caricamento automatico di Gaia…</span><button id="retry" hidden>Riprova caricamento</button></div>
 <div id="menu" hidden>
@@ -84,7 +135,7 @@ button:disabled{opacity:.40}
   <button data-action="pause">Ⅱ Pausa</button>
   <button data-action="new-game">↺ Nuova partita</button>
  </div>
- <p class="menu-footnote">Levetta a sinistra: muovi il personaggio. Per costruire seleziona un edificio e tocca il terreno. Il villaggio iniziale è vuoto: devi fondarlo su un'area pianeggiante. Tasto MOD per chiudere.</p>
+ <p class="menu-footnote">Come in Seven Kingdoms: COMANDI apre levetta MAPPA e MOD. La levetta sposta la visuale; tieni premuto MOD con la levetta per muovere l'eroe, oppure MOD e tocco sul terreno per impartire un ordine. Il menu ☰ contiene costruzioni, fullscreen e Nuova partita.</p>
  </div>
 </div>
 <div id="new-game" hidden>
@@ -108,6 +159,7 @@ import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedu
 import {CITY_TILE} from './city-builder.js';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=village-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=heroes-v1';
+import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({canvas:$('viewport'),antialias:true,powerPreference:'high-performance'});
@@ -125,6 +177,7 @@ const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
 let cityBuilder=null,activeBuild=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
 let joystick={x:0,y:0},neutralModels=new Map(),startingGame=false,manualPause=false;
+let cameraFollowsHero=true,sevenControls=null;
 let mapInfo={originalCenter:new THREE.Vector3(),scale:1},surfaceCells=new Map(),surfaceTris=[],surfaceBounds=null;const surfaceStep=10;
 const surfaceTexturePixels=new WeakMap();
 let pointerId=null,pointers=new Map(),started=null,moved=false,pinchDist=0,noticeUntil=0,last=performance.now(),unitID=0;
