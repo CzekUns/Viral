@@ -141,6 +141,13 @@ button:disabled{opacity:.40}
   <button data-action="lumber">🌲 Segheria · 80</button>
   <button data-action="mine">⛏ Miniera · 80</button>
  </div>
+ <div class="menu-label">Case 2D · prototipi grafici</div>
+ <div class="menu-options">
+  <button data-house-preview="all">🏘 Confronta le 3 case</button>
+  <button data-house-style="alexandria">🏠 Alexandria</button>
+  <button data-house-style="lindblum">⚙ Lindblum</button>
+  <button data-house-style="burmecia">🏛 Burmecia</button>
+ </div>
  <div class="menu-label">Mappa e partita</div>
  <div class="menu-options">
   <button data-action="focus">⌖ Centra eroe</button>
@@ -173,7 +180,8 @@ import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
 import {installWorldGrid} from './world-grid.js?v=subtle-grid-v1';
-import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=village-v1';
+import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-art-v1';
+import {HOUSE_STYLES,HOUSE_LABELS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=house-art-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
@@ -194,6 +202,7 @@ let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMesh
 let cityBuilder=null,activeBuild=null,pendingVillage=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
 let joystick={x:0,y:0},neutralModels=new Map(),startingGame=false,manualPause=false;
 let cameraFollowsHero=true,sevenControls=null,worldGrid=null;
+let houseAtlas=null,houseAtlasPromise=null,houseStyle='alexandria',demoHouseGroup=null;
 let mapInfo={originalCenter:new THREE.Vector3(),scale:1},surfaceCells=new Map(),surfaceTris=[],surfaceBounds=null;const surfaceStep=10;
 const surfaceTexturePixels=new WeakMap();
 let pointerId=null,pointers=new Map(),started=null,moved=false,pinchDist=0,noticeUntil=0,last=performance.now(),unitID=0;
@@ -402,6 +411,7 @@ function pathTo(from,to){
 function issueOrder(u,p){const route=pathTo(u.p,p);u.path=route;u.goal=route.length?route[route.length-1]:null;return !!route.length}
 function ring(color,r){const geometry=new THREE.RingGeometry(Math.max(.03,r-Math.min(.9,r*.19)),r,42);const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.92,depthWrite:false});const ring=new THREE.Mesh(geometry,material);ring.rotation.x=-Math.PI/2;return ring}
 function clearUnits(){
+ clearHousePreview();
  if(cityBuilder){cityBuilder.dispose();cityBuilder=null}
  if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
  $('founding-tools').hidden=true;
@@ -499,7 +509,9 @@ async function startHeroGame(id){
  $('new-game-status').textContent='Caricamento di '+choice.name+'…';
  try{
   const model=await heroAsset(choice);
+  await ensureHouseAtlas();
   clearUnits();
+  houseStyle=safeHouseStyle(choice.anchor);
   // Existing city coordinates are provisional references to the original GLB.
   setCity('Lindblum',-980,-860,0);
   setCity('Burmecia',-1040,-675,0);
@@ -609,6 +621,7 @@ function previewFoundingAt(p){
  }
  const result=createGaiaVillage({THREE,scene,
   center:{x:p.x,z:p.z},getGround:onGround,terrainAt,
+  houseTextures:houseAtlas?.textures||null,houseStyle,
   name:'Anteprima villaggio '+chosenHero.name,preview:true});
  if(!result.ok){
   if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
@@ -668,6 +681,14 @@ function updateHUD(){
  $('hero-name').textContent=chosenHero?.name||'—';
  $('count').textContent=units.filter(u=>u.role==='neutral'&&u.hp>0).length;
  $('towns').textContent=cityBuilder?.buildableTileCount||0;
+ for(const button of document.querySelectorAll('[data-house-style]')){
+  button.classList.toggle('active',button.dataset.houseStyle===houseStyle);
+  button.disabled=!gameStarted;
+ }
+ for(const button of document.querySelectorAll('[data-house-preview]')){
+  button.disabled=!gameStarted;
+  button.classList.toggle('active',!!demoHouseGroup);
+ }
  for(const button of document.querySelectorAll('[data-action]')){
   const action=button.dataset.action;
   if(['house','warehouse','barracks','expansion','lumber','mine'].includes(action))
@@ -775,6 +796,69 @@ function openMod(){
 function closeMod(){
  $('menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false');
  paused=!gameStarted||!$('new-game').hidden||manualPause;
+}
+
+// The three original user-approved house illustrations are an optional
+// comparison preview; they are not a settlement and cost no Gil.
+async function ensureHouseAtlas(){
+ if(houseAtlas)return houseAtlas;
+ if(!houseAtlasPromise){
+  houseAtlasPromise=loadHouseAtlas(THREE).then(atlas=>{
+   houseAtlas=atlas;
+   return atlas;
+  }).catch(error=>{
+   console.warn('Impossibile caricare le tre case di prova',error);
+   houseAtlasPromise=null;
+   return null;
+  });
+ }
+ return houseAtlasPromise;
+}
+function clearHousePreview(){
+ if(!demoHouseGroup)return;
+ scene.remove(demoHouseGroup);
+ demoHouseGroup.traverse(o=>{if(o.isSprite)o.material?.dispose?.()});
+ demoHouseGroup=null;
+}
+async function showHouseComparison(){
+ if(!hero||!gameStarted){flash('Scegli prima un eroe');return}
+ if(demoHouseGroup){
+  clearHousePreview();updateHUD();flash('Confronto case nascosto');return;
+ }
+ const atlas=await ensureHouseAtlas();
+ if(!atlas||!hero){flash('Le immagini delle case non sono disponibili');return}
+ const base=hero.p.clone(),group=new THREE.Group();
+ group.name='Confronto 2D: Alexandria, Lindblum, Burmecia';
+ const positions=[[-.65,.55],[0,.55],[.65,.55]];
+ HOUSE_STYLES.forEach((style,index)=>{
+  const [dx,dz]=positions[index],x=base.x+dx,z=base.z+dz;
+  const ground=onGround(x,z);
+  const sprite=makeHouseSprite(THREE,atlas.textures[style],.50,.50);
+  sprite.position.set(x,(ground?.y??base.y)+.035,z);
+  // Demo must remain visible even if the GLB surface falls slightly in
+  // front of its base; only actual built houses use normal depth testing.
+  sprite.material.depthTest=false;
+  sprite.userData.city=style;
+  group.add(sprite);
+ });
+ demoHouseGroup=group;scene.add(group);
+ cameraFollowsHero=false;
+ view.target.set(base.x,base.y+.2,base.z+.55);
+ view.span=1.8;setCamera();
+ updateHUD();
+ flash('Confronto: Alexandria · Lindblum · Burmecia (sinistra → destra)');
+}
+for(const button of document.querySelectorAll('[data-house-style]')){
+ button.onclick=()=>{
+  houseStyle=safeHouseStyle(button.dataset.houseStyle);
+  cityBuilder?.setHouseStyle(houseStyle);
+  pendingVillage?.setHouseStyle(houseStyle);
+  updateHUD();closeMod();
+  flash('Stile casa: '+HOUSE_LABELS[houseStyle]+' · costruisci una casa per provarla');
+ };
+}
+for(const button of document.querySelectorAll('[data-house-preview]')){
+ button.onclick=()=>{closeMod();showHouseComparison()};
 }
 $('menu-toggle').onclick=()=>{$('menu').hidden?openMod():closeMod()};
 $('menu-close').onclick=closeMod;
