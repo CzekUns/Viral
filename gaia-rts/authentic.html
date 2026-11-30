@@ -552,6 +552,8 @@ function beginFounding(){
 function previewFoundingAt(p){
  if(!hero||!p)return;
  if(Math.hypot(p.x-hero.p.x,p.z-hero.p.z)>6.5){
+  if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
+  $('confirm-foundation').disabled=true;
   $('founding-status').textContent='Troppo distante dall’eroe: scegli entro 6,5 unità.';
   flash('Villaggio troppo lontano dall’eroe');
   return;
@@ -560,8 +562,9 @@ function previewFoundingAt(p){
   center:{x:p.x,z:p.z},getGround:onGround,terrainAt,
   name:'Anteprima villaggio '+chosenHero.name,preview:true});
  if(!result.ok){
+  if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
   $('founding-status').textContent='Non edificabile: '+result.reason;
-  $('confirm-foundation').disabled=!pendingVillage;
+  $('confirm-foundation').disabled=true;
   flash('Terreno non adatto: '+result.reason);
   return;
  }
@@ -625,7 +628,13 @@ function tap(x,y){
    flash('Ordine di movimento impartito a '+chosenHero.name);return}
  }
  if(activeBuild==='found'){
-  if(p)previewFoundingAt(p);else flash('Tocca un terreno di Gaia');
+  if(p)previewFoundingAt(p);
+  else{
+   if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
+   $('confirm-foundation').disabled=true;
+   $('founding-status').textContent='Non si può fondare sul mare o fuori da Gaia.';
+   flash('Tocca un terreno di Gaia');
+  }
   return;
  }
  if(activeBuild){
