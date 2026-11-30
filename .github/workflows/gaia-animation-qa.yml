@@ -10,6 +10,7 @@ on:
       - 'gaia-rts/terrain-zoning.js'
       - 'gaia-rts/village-builder.js'
       - 'gaia-rts/game-setup.js'
+      - 'gaia-rts/seven-touch-controls.js'
       - 'gaia-rts/tests/**'
       - '.github/workflows/gaia-animation-qa.yml'
   pull_request:
@@ -20,6 +21,7 @@ on:
       - 'gaia-rts/terrain-zoning.js'
       - 'gaia-rts/village-builder.js'
       - 'gaia-rts/game-setup.js'
+      - 'gaia-rts/seven-touch-controls.js'
       - 'gaia-rts/tests/**'
 
 permissions:
@@ -42,6 +44,7 @@ jobs:
           node --check gaia-rts/terrain-zoning.js
           node --check gaia-rts/village-builder.js
           node --check gaia-rts/game-setup.js
+          node --check gaia-rts/seven-touch-controls.js
       - name: Verify gameplay module syntax
         shell: bash
         run: |
