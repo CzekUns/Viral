@@ -25,6 +25,20 @@ In `village-builder.js`, ogni tile segue ora **quattro altezze reali agli angoli
 
 Sono previsti test automatici per anteprima, conferma, annullamento, isole di terreno non collegate e montagne. Questa è una correzione del motore/UX: richiede ancora un collaudo touch e grafico sul browser dello smartphone reale.
 
+## Hotfix fondazione: zone originali verificate
+
+La fondazione spesso non riusciva perché gli **anchor provvisori** dei segnalini città cadevano su montagne dell'originale Gaia: i personaggi comparivano vicino a terreni non idonei e i 16×16 non avevano un nucleo edificabile continuo.
+
+Sono stati esaminati i triangoli, la texture e le altimetrie del **file originale** `FF9_Overworld_Original.glb` incluso nello ZIP starter (SHA-256 verificato identico al GLB di sviluppo). I punti di **partenza edificabili** — non i centri canonici delle città — sono ora:
+
+- **Lindblum:** X/Z originali `-992.99/-852.50`, prova 16×16 con 252 celle valide;
+- **Alexandria:** X/Z originali `-1201.51/-948.49`, prova 16×16 con 179 celle valide;
+- **Burmecia:** X/Z originali `-1022.61/-670.34`, prova 16×16 con 256 celle valide.
+
+`game-setup.js` li espone come `SURVEYED_FOUNDING_SITES`. Quando scegli l'eroe, il gioco preferisce il terreno effettivamente idoneo accanto al segnalino della zona, anziché un punto qualsiasi. Dal menu ☰ scegli **Scegli terreno villaggio**: il gioco predispone automaticamente un'anteprima vicino all'eroe e il pulsante **✓ Fonda** consente di confermare immediatamente. In caso di spostamento puoi usare **⌖ Terreno** per trovare un altro punto; la fondazione resta una tua scelta, non genera edifici e non teletrasporta l'eroe.
+
+Il controllo del livello del mare esclude anche le porzioni di fondale che l'originale GLB memorizza nel materiale `Terrain`. Test di codice e verifica dei dati originali non sostituiscono ancora una prova visiva su Android.
+
 ## Geografia e asset originali
 
 - Le **tre città con coordinate provvisorie nel GLB** sono Lindblum, Alexandria, Burmecia. Gidan nasce presso Lindblum, Garnet e Steiner presso Alexandria, Freya presso Burmecia.
