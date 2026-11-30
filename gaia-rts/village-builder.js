@@ -4,6 +4,7 @@
  */
 import {evaluateBuildingFootprint} from './terrain-zoning.js';
 import {canExpandCity,cityContains,cellFromWorld,CITY_TILE} from './city-builder.js';
+import {snapVillageOrigin,villageCellWorld} from './world-grid.js';
 
 export const VILLAGE_TILES=16;
 export const VILLAGE_COSTS=Object.freeze({
@@ -20,7 +21,7 @@ const sampleCoords=(n,size=16)=>{
 export function validateVillageSite(center,getGround,terrainAt,{tiles=VILLAGE_TILES,tile=CITY_TILE}={}){
  if(!center||![center.x,center.z].every(Number.isFinite))
   return {ok:false,reason:'Posizione non valida'};
- const origin={x:center.x-tiles*tile/2,z:center.z-tiles*tile/2};
+ const origin=snapVillageOrigin(center,tiles,tile);
  const n=tiles*tiles,mask=new Uint8Array(n),heights=new Float32Array(n);
  const corners=new Float32Array(n*4);heights.fill(NaN);corners.fill(NaN);
  // Surface must actually exist at every corner of each owned cell.
@@ -122,7 +123,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
    color:'#ead6a1',transparent:true,opacity:.42,depthWrite:false}));
   lines.renderOrder=3;group.add(lines);
  };
- const worldPoint=(tx,tz)=>({x:origin.x+(tx+.5)*CITY_TILE,z:origin.z+(tz+.5)*CITY_TILE});
+ const worldPoint=(tx,tz)=>villageCellWorld(origin,tx,tz,CITY_TILE);
  districts[0].height=initial.height;cloneFoot(districts[0]);
  const floorAt=(x,z)=>{
   const c=cellFromWorld(x,z,origin);
