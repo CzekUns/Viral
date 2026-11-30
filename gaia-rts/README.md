@@ -15,6 +15,16 @@ Il riferimento è **Seven Kingdoms HTML Edition**, non GAM. Il layout è basato 
 - La levetta e MOD tornano alla posizione neutra quando chiudi COMANDI, perdi il focus o interrompi il gesto. La scelta dell'eroe e il villaggio vuoto restano invariati.
 - Su PC i comandi touch sono nascosti e restano WASD/frecce, trascinamento della mappa, zoom e menu ☰. Smartphone **solo orizzontale**, senza selezione accidentale del testo.
 
+## Fondazione villaggio — correzione del flusso (30 novembre 2026)
+
+La vecchia funzione `findVillageNearPlayer()` sceglieva in modo automatico un terreno lontano dall'eroe, creava immediatamente il villaggio e **teletrasportava il personaggio**: comportamento eliminato.
+
+Ora nel menu ☰ premi **🏕 Scegli terreno villaggio**, quindi **tocca direttamente il punto desiderato sulla mappa** (entro 6,5 unità dell'eroe). Il gioco mostra un'**anteprima semitrasparente** dei tile utilizzabili e i pulsanti **✓ Fonda** e **✕ Annulla**. Solo **✓ Fonda** conferma la proprietà. Se scegli una nuova posizione non valida (mare, montagna, foresta, forte pendenza, distanza eccessiva), l'anteprima precedente viene eliminata e la conferma è disabilitata. La visuale e l'eroe non vengono spostati automaticamente. **MOD + tocco** in modalità fondazione annulla il posizionamento.
+
+In `village-builder.js`, ogni tile segue ora **quattro altezze reali agli angoli**, campionate direttamente sull'originale Gaia, anziché rimanere un quadrato piano all'altezza del centro. I tile con pendenza eccessiva non vengono disegnati, le aree isolate non diventano possedute e gli edifici hanno una tolleranza di quota più restrittiva. L'area logica iniziale resta di 16×16 celle con **zero costruzioni iniziali**.
+
+Sono previsti test automatici per anteprima, conferma, annullamento, isole di terreno non collegate e montagne. Questa è una correzione del motore/UX: richiede ancora un collaudo touch e grafico sul browser dello smartphone reale.
+
 ## Geografia e asset originali
 
 - Le **tre città con coordinate provvisorie nel GLB** sono Lindblum, Alexandria, Burmecia. Gidan nasce presso Lindblum, Garnet e Steiner presso Alexandria, Freya presso Burmecia.
