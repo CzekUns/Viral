@@ -37,7 +37,7 @@ test('regional styles are safe and the actual renderer remains a 2D Sprite',()=>
  }}
  const sprite=makeHouseSprite({SpriteMaterial:Material,Sprite}, {id:'texture'},.42,.44);
  assert.deepEqual(sprite.size,[.42,.44,1]);
- assert.deepEqual(sprite.pivot,[.5,0],'house is anchored at feet/ground');
+ assert.deepEqual(sprite.pivot,[.5,.20],'house is anchored at feet/ground');
  assert.equal(sprite.material.transparent,true);
  assert.equal(sprite.material.depthWrite,false);
  assert.equal(sprite.material.map.id,'texture');
@@ -81,7 +81,8 @@ test('house visuals are compact and characters remain readable on phone',()=>{
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  const builder=readFileSync(new URL('../village-builder.js',import.meta.url),'utf8');
  assert.match(html,/UNIT_WORLD_HEIGHT=\.083/);
- assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[style\],\.29,\.31\)/);
- assert.match(builder,/ww\*\.88,ww\*\.95/);
+ assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[style\],CITY_TILE\*Math\.SQRT2\*\.96\)/);
+ assert.match(builder,/house:\{w:1,h:1\}/);
+ assert.match(builder,/CITY_TILE\*Math\.SQRT2\*\.96/);
  assert.match(html,/view\.span=1\.35;setCamera\(\)/);
 });

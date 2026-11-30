@@ -24,14 +24,14 @@ export async function loadHouseAtlas(THREE){
  });
  return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose()}};
 }
-export function makeHouseSprite(THREE,texture,width=.28,height=.30){
+export function makeHouseSprite(THREE,texture,width=.12*Math.SQRT2*.96,height=width){
  if(!texture)return null;
  const material=new THREE.SpriteMaterial({
   map:texture,transparent:true,alphaTest:.10,depthWrite:false,
   color:0xffffff,fog:true
  });
  const sprite=new THREE.Sprite(material);
- sprite.center.set(.5,0);
+ sprite.center.set(.5,.20);
  sprite.scale.set(width,height,1);
  sprite.renderOrder=6;
  sprite.userData.houseSpritePreview=true;

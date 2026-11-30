@@ -31,8 +31,8 @@ export function gridOpacityForZoom(span){
  const fade=Math.max(0,Math.min(1,(5.0-span)/(5.0-1.15)));
  return .145*fade;
 }
-export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_ORIGIN}={}){
- const opacity={value:0},tileUniform={value:tile};
+export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_ORIGIN,checker=true,fixedOpacity=null}={}){
+ const opacity={value:fixedOpacity??0},tileUniform={value:tile};
  const offset={value:new THREE.Vector2(origin.x,origin.z)};
  const instances=new Set(),mutations=[];
  for(const object of meshes){
@@ -68,13 +68,15 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
           float gx=1.0-smoothstep(0.0,widthPx.x,edge.x);
           float gy=1.0-smoothstep(0.0,widthPx.y,edge.y);
           float stroke=max(gx,gy);
+          ${checker?`float alternate=mod(floor(cell.x)+floor(cell.y),2.0);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.48),alternate*uGaiaGridOpacity*.32);`:""}
           gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.94,.85,.70),
             stroke*uGaiaGridOpacity);
         }
         #include <dithering_fragment>`);
    };
    material.customProgramCacheKey=function(){
-    return (oldKey?oldKey.call(this):'')+'|gaia-world-grid-v1';
+    return (oldKey?oldKey.call(this):'')+'|gaia-world-grid-v2-'+(checker?'checker':'city');
    };
    material.needsUpdate=true;
    mutations.push({material,previous,oldKey});
@@ -85,7 +87,7 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
   tile:tileUniform,
   origin:offset,
   materialCount:mutations.length,
-  setZoom(span){opacity.value=gridOpacityForZoom(span)},
+  setZoom(span){opacity.value=fixedOpacity??gridOpacityForZoom(span)},
   dispose(){
    for(const {material,previous,oldKey} of mutations){
     material.onBeforeCompile=previous;

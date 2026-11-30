@@ -179,9 +179,9 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
-import {installWorldGrid} from './world-grid.js?v=subtle-grid-v1';
-import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-art-v2-crisp';
-import {HOUSE_STYLES,HOUSE_LABELS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=houses-highangle-256-20261130';
+import {installWorldGrid} from './world-grid.js?v=checker-grid-v2';
+import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=one-tile-v3';
+import {HOUSE_STYLES,HOUSE_LABELS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=one-tile-v3';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
@@ -853,7 +853,7 @@ async function showHouseComparison(){
  );
  HOUSE_STYLES.forEach((style,index)=>{
   const point=positions[index];
-  const sprite=makeHouseSprite(THREE,atlas.textures[style],.29,.31);
+  const sprite=makeHouseSprite(THREE,atlas.textures[style],CITY_TILE*Math.SQRT2*.96);
   sprite.position.set(point.x,point.y,point.z);
   // Comparison is a virtual tabletop, not buildings placed on Gaia:
   // its three feet are anchored at the same altitude for a level row.

@@ -12,7 +12,7 @@ export const VILLAGE_COSTS=Object.freeze({
  house:20,warehouse:40,barracks:100,expansion:120,lumber:80,mine:80
 });
 export const VILLAGE_FOOTPRINTS=Object.freeze({
- house:{w:3,h:3},warehouse:{w:5,h:4},barracks:{w:6,h:5}
+ house:{w:1,h:1},warehouse:{w:5,h:4},barracks:{w:6,h:5}
 });
 const key=(x,z)=>x+':'+z;
 const sampleCoords=(n,size=16)=>{
@@ -84,8 +84,8 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
  const districts=[{x:0,z:0,w:VILLAGE_TILES,h:VILLAGE_TILES,mask:initial.mask,heights:initial.heights,corners:initial.corners}];
  const buildings=[],occupied=new Set(),resources=[];
  const material={
-  field:new THREE.MeshStandardMaterial({color:'#7e9668',transparent:true,opacity:preview?.24:.45,depthWrite:false,side:THREE.DoubleSide}),
-  ext:new THREE.MeshStandardMaterial({color:'#d5bc77',transparent:true,opacity:preview?.20:.36,depthWrite:false,side:THREE.DoubleSide}),
+  field:new THREE.MeshStandardMaterial({color:'#7e9668',transparent:true,opacity:preview?.24:.45,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),
+  ext:new THREE.MeshStandardMaterial({color:'#d5bc77',transparent:true,opacity:preview?.20:.36,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),
   wall:new THREE.MeshStandardMaterial({color:'#d7c09b',roughness:.9}),
   roof:new THREE.MeshStandardMaterial({color:'#965d3d',roughness:1}),
   military:new THREE.MeshStandardMaterial({color:'#5b7894',roughness:.8}),
@@ -95,35 +95,24 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
  const cloneFoot=(d)=>{
   // One draped mesh (not hundreds of draw calls), containing ONLY terrain-safe
   // individual squares. Protected forest, rock and mountain tiles stay visible.
-  const vertices=[],indices=[],gridPoints=[];
+  const vertices=[],indices=[];
   for(let tz=0;tz<d.h;tz++)for(let tx=0;tx<d.w;tx++){
    const local=tz*d.w+tx;
    if(!d.mask[local])continue;
    const x0=origin.x+(d.x+tx)*CITY_TILE,x1=x0+CITY_TILE;
    const z0=origin.z+(d.z+tz)*CITY_TILE,z1=z0+CITY_TILE;
-   const k=local*4,ys=[
-    d.corners[k]+.014,d.corners[k+1]+.014,
-    d.corners[k+2]+.014,d.corners[k+3]+.014
-   ];
+   const k=local*4;
+   const ys=[[x0,z0],[x1,z0],[x0,z1],[x1,z1]].map(([x,z],j)=>getGround(x,z)?.y??d.corners[k+j]);
    const i=vertices.length/3;
    vertices.push(x0,ys[0],z0,x1,ys[1],z0,x0,ys[2],z1,x1,ys[3],z1);
    indices.push(i,i+2,i+1,i+1,i+2,i+3);
-   const up=.008;
-   gridPoints.push(x0,ys[0]+up,z0,x1,ys[1]+up,z0,
-    x1,ys[1]+up,z0,x1,ys[3]+up,z1,
-    x1,ys[3]+up,z1,x0,ys[2]+up,z1,
-    x0,ys[2]+up,z1,x0,ys[0]+up,z0);
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geo.setIndex(indices);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,d.x===0&&d.z===0?material.field:material.ext);
   mesh.renderOrder=2;group.add(mesh);
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(gridPoints,3));
-  const lines=new THREE.LineSegments(g,new THREE.LineBasicMaterial({
-   color:'#ead6a1',transparent:true,opacity:.42,depthWrite:false}));
-  lines.renderOrder=3;group.add(lines);
+  // The world lattice is visible through the tint. No elevated duplicate grid.
  };
  const worldPoint=(tx,tz)=>villageCellWorld(origin,tx,tz,CITY_TILE);
  districts[0].height=initial.height;cloneFoot(districts[0]);
@@ -165,9 +154,9 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   // footprint, occupancy, costs and terrain collision remain unchanged.
   // Sprites are always camera-facing, matching Gaia's tactical view.
   const houseSprite=(type==='house'&&houseTextures)?
-   makeHouseSprite(THREE,houseTextures[currentHouseStyle],ww*.88,ww*.95):null;
+   makeHouseSprite(THREE,houseTextures[currentHouseStyle],CITY_TILE*Math.SQRT2*.96):null;
   if(houseSprite){
-   houseSprite.position.y=.008;
+   houseSprite.position.y=0;
    home.add(houseSprite);
   }else{
    const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.17;
@@ -178,7 +167,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
     type==='barracks'?material.military:material.roof);
    roof.rotation.y=Math.PI/4;roof.position.y=bodyHeight*1.23;home.add(roof);
   }
-  home.position.set(wp.x,buildingY+.007,wp.z);group.add(home);
+  home.position.set(wp.x,type==='house'?(getGround(wp.x,wp.z)?.y??buildingY-.03)+.001:buildingY+.007,wp.z);group.add(home);
   for(let tz=z;tz<z+h;tz++)for(let tx=x;tx<x+w;tx++)occupied.add(key(tx,tz));
   buildings.push({type,x,z,style:type==='house'?currentHouseStyle:null,sprite:houseSprite});
   return {ok:true,message:type==='house'?'Casa costruita':type==='warehouse'?'Magazzino costruito':'Caserma costruita'};

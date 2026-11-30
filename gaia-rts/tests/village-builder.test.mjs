@@ -55,7 +55,7 @@ test('high relief is draped rather than flattened, and buildings cannot bridge a
  const scene=new Obj();
  const city=createGaiaVillage({THREE,scene,center:{x:0,z:0},getGround:hill,terrainAt:grass});
  assert.equal(city.ok,true);
- assert.equal(city.click('house',{x:.07,z:0}).ok,false,'house cannot straddle a mountain step');
+ assert.equal(city.click('house',{x:.12,z:0}).ok,false,'house cannot straddle a mountain step');
  assert.ok(city.group.children[0].geometry.position.array.length>0);
  city.dispose();
 });
@@ -78,6 +78,7 @@ test('building and expansion are paid actions in adjacent plots, never automatic
  assert.equal(city.click('house',{x:0,z:0}).ok,true);
  assert.equal(city.buildings.length,1);
  assert.equal(city.click('house',{x:0,z:0}).ok,false,'no overlap');
+ assert.equal(city.click('house',{x:.13,z:0}).ok,true,'adjacent tile can hold its own house');
  assert.equal(city.click('expansion',{x:1.05,z:0}).ok,true);
  assert.equal(city.tileCount,512);
  assert.equal(city.click('expansion',{x:1.05,z:0}).ok,false,'no duplicate');

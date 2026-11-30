@@ -65,8 +65,9 @@ test('one shader edits terrain materials instead of creating any per-tile meshes
  assert.ok(shader.vertexShader.includes('vGaiaWorldXZ=(modelMatrix*vec4(transformed,1.0)).xz'));
  assert.ok(shader.fragmentShader.includes('fwidth(cell)'));
  assert.ok(shader.fragmentShader.includes('gl_FragColor.rgb=mix('));
+ assert.ok(shader.fragmentShader.includes('mod(floor(cell.x)+floor(cell.y),2.0)'));
  assert.strictEqual(shader.uniforms.uGaiaGridOpacity,grid.opacity);
- assert.ok(material.customProgramCacheKey().includes('gaia-world-grid-v1'));
+ assert.ok(material.customProgramCacheKey().includes('gaia-world-grid-v2'));
  grid.setZoom(9);
  assert.equal(grid.opacity.value,0);
  grid.dispose();
