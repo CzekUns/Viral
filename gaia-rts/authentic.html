@@ -341,7 +341,13 @@ function getSurface(x,z,withBiome=false){
 function onGround(x,z){return getSurface(x,z)}
 function terrainAt(x,z){
  const sample=getSurface(x,z,true);
- return sample?classifyGaiaTerrain(sample):classifyGaiaTerrain({material:'sea'});
+ if(!sample)return classifyGaiaTerrain({material:'sea'});
+ // The FF9 GLB also contains seabed triangles in the Terrain mesh. The
+ // original Sea meshes are excluded from ground raycasts, so reject terrain
+ // below their real waterline rather than allowing submarine settlements.
+ const seaLevel=(1.6-mapInfo.originalCenter.y)*mapInfo.scale;
+ if(sample.height<=seaLevel)return classifyGaiaTerrain({material:'sea'});
+ return classifyGaiaTerrain(sample);
 }
 function nearGround(x,z,maxRadius=35){
  let p=cityBuilder?.floorAt(x,z)||onGround(x,z);if(p)return p;
