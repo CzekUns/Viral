@@ -122,6 +122,7 @@ button:disabled{opacity:.40}
 <div id="notice" role="status" aria-live="polite"></div>
 <div id="founding-tools" hidden role="group" aria-label="Fondazione villaggio">
  <span id="founding-status" role="status">Tocca il terreno per scegliere il villaggio 16×16.</span>
+ <button id="find-foundation" type="button" title="Individua terreno pianeggiante vicino all’eroe">⌖ Terreno</button>
  <button id="confirm-foundation" disabled type="button">✓ Fonda</button>
  <button id="cancel-foundation" type="button">✕ Annulla</button>
 </div>
@@ -172,7 +173,7 @@ import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=village-v1';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=heroes-v1';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=surveyed-v2';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
@@ -487,7 +488,15 @@ async function startHeroGame(id){
   setCity('Alexandria',-1210,-940,0);
   const landmark=towns.find(t=>t.name===choice.anchor);
   if(!landmark)throw Error('Luogo di partenza non caricato');
-  const pos=findHeroStart(landmark.p,onGround,terrainAt)||
+  // The symbolic city markers were provisionally placed on steep mountain
+  // faces. Prefer the nearest *surveyed, actually buildable* site in the
+  // original FF9 GLB, instead of selecting a random isolated green pixel.
+  const rawSite=SURVEYED_FOUNDING_SITES[choice.anchor];
+  const surveyed=rawSite?toWorld(rawSite.x,rawSite.z):null;
+  const checked=surveyed?validateVillageSite(surveyed,onGround,terrainAt):null;
+  const surveyedGround=checked?.ok?onGround(surveyed.x,surveyed.z):null;
+  const pos=surveyedGround||
+   findHeroStart(landmark.p,onGround,terrainAt)||
    nearGround(landmark.p.x+2,landmark.p.z+2,70);
   if(!pos)throw Error('Nessun terreno percorribile vicino al luogo iniziale');
   const actor=newUnit(pos.x,pos.z,1,0,model);
@@ -545,16 +554,22 @@ function beginFounding(){
  activeBuild='found';
  $('founding-tools').hidden=false;
  $('confirm-foundation').disabled=true;
- $('founding-status').textContent='Tocca una zona vicina al tuo eroe per vedere i tile edificabili.';
- flash('Fonda villaggio · scegli tu dove posizionarlo');
+ $('founding-status').textContent='Cerco terreno edificabile vicino all’eroe…';
  updateHUD();
+ // Present a READY preview at the player's start rather than asking them to
+ // discover a scarce buildable patch on a mountainous FF9 overworld.
+ const current=onGround(hero.p.x,hero.p.z);
+ if(current)previewFoundingAt(current);
+ if(!pendingVillage)previewNearbyFounding();
+ if(!pendingVillage)flash('Tocca il terreno oppure premi ⌖ Terreno');
+
 }
 function previewFoundingAt(p){
  if(!hero||!p)return;
  if(Math.hypot(p.x-hero.p.x,p.z-hero.p.z)>6.5){
   if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
   $('confirm-foundation').disabled=true;
-  $('founding-status').textContent='Troppo distante dall’eroe: scegli entro 6,5 unità.';
+  $('founding-status').textContent='Troppo distante: premi ⌖ Terreno per trovare una zona vicina.';
   flash('Villaggio troppo lontano dall’eroe');
   return;
  }
@@ -588,8 +603,32 @@ function confirmFounding(){
  flash('Villaggio fondato: '+cityBuilder.buildableTileCount+
   ' tile utilizzabili. Nessuna costruzione iniziale.');
 }
+function previewNearbyFounding(){
+ if(!hero||cityBuilder)return;
+ const center=hero.p;
+ const options=[[0,0],...[
+   .8,1.6,2.8,4.2,5.8
+ ].flatMap(radius=>Array.from({length:8},(_,i)=>[
+   Math.cos(i*Math.PI/4)*radius,Math.sin(i*Math.PI/4)*radius
+ ]))];
+ // Reject obviously unsuitable points cheaply; validate entire 16x16 only
+ // after a plausible 3x3 flatland seed (max 12 full surveys on mobile).
+ let checked=0;
+ for(const [dx,dz] of options){
+  const x=center.x+dx,z=center.z+dz;
+  const point=onGround(x,z),biome=terrainAt(x,z);
+  if(!point||!biome?.buildable)continue;
+  if(checked++>=12)break;
+  const v=validateVillageSite({x,z},onGround,terrainAt);
+  if(!v.ok)continue;
+  previewFoundingAt(point);if(pendingVillage)return;
+ }
+ $('founding-status').textContent='Non ho trovato una zona piana qui. Sposta la levetta verso una pianura.';
+ flash('Nessuna area edificabile vicina: sposta l’eroe e riprova');
+}
 $('confirm-foundation').onclick=confirmFounding;
 $('cancel-foundation').onclick=()=>cancelFounding();
+$('find-foundation').onclick=previewNearbyFounding;
 function updateHUD(){
  $('gold').textContent=Math.floor(gold);
  $('hero-name').textContent=chosenHero?.name||'—';
