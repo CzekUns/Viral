@@ -173,7 +173,7 @@ import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=village-v1';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=surveyed-v2';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
@@ -497,14 +497,30 @@ async function startHeroGame(id){
   // The symbolic city markers were provisionally placed on steep mountain
   // faces. Prefer the nearest *surveyed, actually buildable* site in the
   // original FF9 GLB, instead of selecting a random isolated green pixel.
-  const rawSite=SURVEYED_FOUNDING_SITES[choice.anchor];
-  const surveyed=rawSite?toWorld(rawSite.x,rawSite.z):null;
-  const checked=surveyed?validateVillageSite(surveyed,onGround,terrainAt):null;
-  const surveyedGround=checked?.ok?onGround(surveyed.x,surveyed.z):null;
-  const pos=surveyedGround||
-   findHeroStart(landmark.p,onGround,terrainAt)||
-   nearGround(landmark.p.x+2,landmark.p.z+2,70);
-  if(!pos)throw Error('Nessun terreno percorribile vicino al luogo iniziale');
+  const surveyedSites=[
+   SURVEYED_FOUNDING_SITES[choice.anchor],
+   ...(SURVEYED_FOUNDING_ALTERNATIVES[choice.anchor]||[])
+  ].filter(Boolean);
+  let pos=null;
+  const failures=[];
+  for(const rawSite of surveyedSites){
+   const candidate=toWorld(rawSite.x,rawSite.z);
+   const checked=validateVillageSite(candidate,onGround,terrainAt);
+   if(!checked.ok){
+    failures.push('('+rawSite.x+','+rawSite.z+'): '+checked.reason);
+    continue;
+   }
+   const ground=onGround(candidate.x,candidate.z);
+   if(!ground){failures.push('Ground assente a '+rawSite.x+','+rawSite.z);continue}
+   pos=ground;
+   break;
+  }
+  // A single green pixel is NOT enough to start a game anymore: the previous
+  // fallback spawned heroes on isolated slopes where founding was impossible.
+  if(!pos){
+   throw Error('Nessuna zona di partenza realmente edificabile nel GLB. '+
+    failures.join(' | '));
+  }
   const actor=newUnit(pos.x,pos.z,1,0,model);
   if(!actor)throw Error('Impossibile creare il personaggio 3D');
   hero=actor;chosenHero=choice;hero.role='hero';
@@ -560,7 +576,7 @@ function beginFounding(){
  activeBuild='found';
  $('founding-tools').hidden=false;
  $('confirm-foundation').disabled=true;
- $('founding-status').textContent='Cerco terreno edificabile vicino all’eroe…';
+ $('founding-status').textContent='Verifico i tile di Gaia attorno all’eroe…';
  updateHUD();
  // Present a READY preview at the player's start rather than asking them to
  // discover a scarce buildable patch on a mountainous FF9 overworld.
