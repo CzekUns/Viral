@@ -95,3 +95,22 @@ test('external forest and mine sites remain on Gaia and accept construction',()=
  assert.equal(city.click(node.type,{x:node.x+100,z:node.z+100}).ok,false);
  city.dispose();
 });
+
+
+test('live city enforces original sea and mountains for expansions but preserves prepared starter district',()=>{
+ const scene=new Obj(),ground=(x,z)=>new V3(x,0,z);
+ const terrainAt=(x,z)=>x>3.84?
+  {kind:'montagna',buildable:false,reason:'Montagna o pendio troppo ripido'}:
+  {kind:'pianura',buildable:true,reason:''};
+ const city=createGaiaCityBuilder({THREE,scene,center:new V3(0,0,0),
+  getGround:ground,terrainAt,saveKey:'gaia-test-zoning-v2'});
+ assert.equal(city.buildableCount,4096,'existing prepared settlement remains available');
+ const blocked=city.click('expansion',{x:4.6,z:0});
+ assert.equal(blocked.ok,false);
+ assert.match(blocked.message,/Non edificabile.*Montagna/);
+ assert.equal(city.buildableCount,4096,'no forbidden terrain added');
+ const permitted=city.click('expansion',{x:-5,z:0});
+ assert.equal(permitted.ok,true,permitted.message);
+ assert.equal(city.buildableCount,4352);
+ city.dispose();
+});
