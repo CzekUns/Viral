@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,chooseHero,assetUrl,findHeroStart} from '../game-setup.js';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from '../game-setup.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../assets/catalog.json',import.meta.url),'utf8'));
 const files=new Set(catalog.models.map(o=>o.file));
@@ -42,12 +42,24 @@ test('hero spawns near mapped land and never inside protected mountain or water'
  assert.equal(findHeroStart({x:0,z:0},()=>null,()=>({buildable:false})),null);
 });
 
-test('each start zone has an explicitly surveyed buildable foothold away from steep city marker',()=>{
+test('RAW glTF UV-surveyed founding places are close to, but off, the steep symbolic markers',()=>{
+ const expected={
+  Lindblum:{x:-963.18,z:-797.21},
+  Alexandria:{x:-1175.35,z:-974.65},
+  Burmecia:{x:-1020.48,z:-627.88}
+ };
+ const previouslyInvalid={
+  Lindblum:{x:-992.99,z:-852.50},
+  Alexandria:{x:-1201.51,z:-948.49},
+  Burmecia:{x:-1022.61,z:-670.34}
+ };
  for(const [city,anchor] of Object.entries(CITY_ANCHORS)){
-  const safe=SURVEYED_FOUNDING_SITES[city];
-  assert.ok(safe,city+' missing guaranteed founding area');
-  assert.ok(Number.isFinite(safe.x)&&Number.isFinite(safe.z));
-  const distance=Math.hypot(safe.x-anchor.x,safe.z-anchor.z);
-  assert.ok(distance>4&&distance<30,city+' survey must be near, but not atop, the mountain marker');
+  const site=SURVEYED_FOUNDING_SITES[city],alt=SURVEYED_FOUNDING_ALTERNATIVES[city];
+  assert.deepEqual(site,expected[city],'old inverted-UV terrain locations must never return');
+  assert.ok(alt?.length>=1,'provide a second raw-UV verified fallback for '+city);
+  assert.notDeepEqual(site,previouslyInvalid[city]);
+  assert.ok(Number.isFinite(site.x)&&Number.isFinite(site.z));
+  assert.ok(Math.hypot(site.x-anchor.x,site.z-anchor.z)<90,'near region but not a fantasy canonical city coordinate');
+  assert.ok(alt.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)));
  }
 });
