@@ -1,3 +1,9 @@
+## Ritocco case 2D — 30 novembre 2026
+
+Dopo il test screenshot su telefono, la casa Burmecia appariva sproporzionata rispetto ai personaggi e visivamente molto sfocata perché il suo sprite **72×72 px** veniva ingrandito troppo. La modifica sperimentale riduce **gli sprite piazzati nel villaggio del 38%**, da `ww*1.42` a `ww*.88`, e gli sprite del confronto da 0,50 a 0,29 unità. Le unità FFIX aumentano di circa il **28%** in altezza (0,065→0,083). Il caricatore dell'atlante usa il **nearest-neighbour in ingrandimento** anziché il filtro bilineare, per evitare bordi troppo morbidi.
+
+Restano invariati i lotti **3×3 tile** e i costi. Non è ancora un upscaling reale della texture: l'atlante di test rimane **72×72 per casa**. La nitidezza va verificata nuovamente sul telefono; una versione da 128–256px per casa sarebbe un successivo passo per migliorare il dettaglio a zoom estremo.
+
 ## Griglia estetica globale: stessa griglia dei villaggi (30 novembre 2026)
 
 La mappa originale FF9 conserva mesh e texture. **Un unico shader sui materiali del terreno** disegna bordi molto sottili, beige, con **massimo 14,5% di intensità** e dissolve le linee allontanando la telecamera (visibili soprattutto sotto circa 5 unità di zoom). Non vengono creati milioni di tile o nuovi oggetti 3D.
