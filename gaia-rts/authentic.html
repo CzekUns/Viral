@@ -198,6 +198,7 @@ function setCamera(){
 }
 function focusSquad(){
  if(!hero){flash('Scegli prima il tuo eroe');return}
+ cameraFollowsHero=true;
  view.target.copy(hero.p);view.span=START_ZOOM;setCamera();
  flash('Telecamera centrata su '+(chosenHero?.name||'eroe'));
 }
@@ -371,6 +372,7 @@ function clearUnits(){
  if(cityBuilder){cityBuilder.dispose();cityBuilder=null}
  for(const u of units)scene.remove(u.g);
  units=[];selected.clear();hero=null;chosenHero=null;activeBuild=null;joystick={x:0,y:0};
+ sevenControls?.reset();cameraFollowsHero=true;
  for(const c of towns)scene.remove(c.mesh);
  towns=[];unitID=0;ready=false;gameStarted=false;
 }
@@ -480,6 +482,7 @@ async function startHeroGame(id){
    localStorage.removeItem('gaia-rts-city-lindblum-v1');
    localStorage.removeItem('gaia-rts-village-v1');
   }catch(_){}
+  cameraFollowsHero=true;
   view.target.copy(hero.p);view.span=START_ZOOM;setCamera();
   $('new-game').hidden=true;
   $('loading').hidden=true;
@@ -594,28 +597,36 @@ $('viewport').addEventListener('pointerdown',e=>{$('viewport').setPointerCapture
 $('viewport').addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const was=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const ps=[...pointers.values()];
  if(ps.length===2){moved=true;let d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);if(pinchDist)zoom(pinchDist/d);pinchDist=d;return}
  if(!was||!started)return;let dx=e.clientX-was.x,dy=e.clientY-was.y;if(Math.hypot(e.clientX-started.x,e.clientY-started.y)>8)moved=true;
- if(moved){const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),forward=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);right.y=0;forward.y=0;view.target.addScaledVector(right,-dx*view.span/innerHeight);view.target.addScaledVector(forward,dy*view.span/innerHeight);setCamera()}
+ if(moved){cameraFollowsHero=false;const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),forward=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);right.y=0;forward.y=0;view.target.addScaledVector(right,-dx*view.span/innerHeight);view.target.addScaledVector(forward,dy*view.span/innerHeight);setCamera()}
 });
 function pointerEnd(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!moved&&pointers.size===0)tap(e.clientX,e.clientY);if(!pointers.size){started=null;pinchDist=0}}
 $('viewport').addEventListener('pointerup',pointerEnd);$('viewport').addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);started=null});
 $('viewport').addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)},{passive:false});
-const stick=$('touch-stick'),knob=$('stick-knob');
-let stickId=null;
-function updateStick(e){
- const rect=stick.getBoundingClientRect(),r=Math.min(rect.width,rect.height)*.29;
- const x=(e.clientX-rect.left-rect.width/2)/r,y=(e.clientY-rect.top-rect.height/2)/r;
- const m=Math.max(1,Math.hypot(x,y));
- joystick={x:x/m,y:y/m};
- knob.style.transform='translate('+(joystick.x*r*.85).toFixed(1)+'px,'+(joystick.y*r*.85).toFixed(1)+'px)';
-}
-function resetStick(){stickId=null;joystick={x:0,y:0};knob.style.transform='translate(0,0)'}
-stick.addEventListener('pointerdown',e=>{
- if(!gameStarted)return;e.preventDefault();
- stickId=e.pointerId;stick.setPointerCapture?.(e.pointerId);updateStick(e);
+sevenControls=installSevenStyleControls({
+ pad:$('mobileRtsPad'),
+ joystick:$('touchJoystick'),thumb:$('touchJoyThumb'),
+ modifier:$('touchModifier'),toggle:$('touchControlsToggle'),
+ onPan:(dx,dy)=>{
+  if(!gameStarted||paused)return;
+  cameraFollowsHero=false;
+  const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);
+  const up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
+  right.y=0;up.y=0;
+  if(right.lengthSq()>.001)right.normalize();
+  if(up.lengthSq()>.001)up.normalize();
+  const amount=view.span/Math.max(innerHeight,1);
+  view.target.addScaledVector(right,dx*amount);
+  view.target.addScaledVector(up,-dy*amount);
+  setCamera();
+ },
+ onHeroDirection:(x,y,power)=>{
+  joystick={x:x*power,y:y*power};
+  if(power>.12&&hero)hero.manualGoal=null;
+ },
+ onModChange:held=>{
+  if(!held)joystick={x:0,y:0};
+ }
 });
-stick.addEventListener('pointermove',e=>{if(stickId===e.pointerId)updateStick(e)});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])
- stick.addEventListener(type,e=>{if(stickId===e.pointerId)resetStick()});
 const keys=new Set();
 document.addEventListener('keydown',e=>{
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','W','A','S','D'].includes(e.key)){
@@ -627,14 +638,14 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 function openMod(){
  if(!assetReady)return;
- paused=true;resetStick();$('menu').hidden=false;
- $('mod-toggle').setAttribute('aria-expanded','true');updateHUD();
+ paused=true;sevenControls?.reset();$('menu').hidden=false;
+ $('menu-toggle').setAttribute('aria-expanded','true');updateHUD();
 }
 function closeMod(){
- $('menu').hidden=true;$('mod-toggle').setAttribute('aria-expanded','false');
+ $('menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false');
  paused=!gameStarted||!$('new-game').hidden||manualPause;
 }
-$('mod-toggle').onclick=()=>{$('menu').hidden?openMod():closeMod()};
+$('menu-toggle').onclick=()=>{$('menu').hidden?openMod():closeMod()};
 $('menu-close').onclick=closeMod;
 $('retry').onclick=()=>location.reload();
 async function toggleFullscreen(){
@@ -801,7 +812,7 @@ function tick(dt){
   gold+=dt*cityBuilder.resources.length*.65;
   if(Math.floor(performance.now()/1000)!==Math.floor((performance.now()-dt*1000)/1000))updateHUD();
  }
- view.target.lerp(hero.p,Math.min(1,dt*6));setCamera();
+ if(cameraFollowsHero)view.target.lerp(hero.p,Math.min(1,dt*6));setCamera();
 }
 window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);setCamera()});setCamera();
 function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;tick(dt);renderer.render(scene,camera);if(noticeUntil&&t>noticeUntil){noticeUntil=0;$('notice').classList.remove('visible')}requestAnimationFrame(frame)}
