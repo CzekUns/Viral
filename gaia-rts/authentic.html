@@ -197,7 +197,9 @@ const camera=new THREE.OrthographicCamera(-200,200,120,-120,.1,9500);
 // Tactical ground-level camera: 10x closer than the previous 105-unit opening view.
 const MAP_WORLD_SIZE=1100,START_ZOOM=3.45,MIN_ZOOM=.36,MAX_ZOOM=70;
 const UNIT_WORLD_HEIGHT=.083; // +28% for legibility beside the compact 2D houses.
-let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:.6,pitch:1.19};
+// True isometric camera: both ground axes project at ±30° to screen horizontal.
+const ISO_YAW=Math.PI/4,ISO_PITCH=Math.atan(1/Math.sqrt(2));
+let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:ISO_YAW,pitch:ISO_PITCH};
 const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
 let cityBuilder=null,activeBuild=null,pendingVillage=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
@@ -750,7 +752,7 @@ $('viewport').addEventListener('pointerdown',e=>{$('viewport').setPointerCapture
 $('viewport').addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const was=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const ps=[...pointers.values()];
  if(ps.length===2){moved=true;let d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);if(pinchDist)zoom(pinchDist/d);pinchDist=d;return}
  if(!was||!started)return;let dx=e.clientX-was.x,dy=e.clientY-was.y;if(Math.hypot(e.clientX-started.x,e.clientY-started.y)>8)moved=true;
- if(moved){cameraFollowsHero=false;const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),forward=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);right.y=0;forward.y=0;view.target.addScaledVector(right,-dx*view.span/innerHeight);view.target.addScaledVector(forward,dy*view.span/innerHeight);setCamera()}
+ if(moved){cameraFollowsHero=false;const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),forward=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);right.y=0;forward.y=0;view.target.addScaledVector(right,-dx*view.span/innerHeight);view.target.addScaledVector(forward,dy*view.span/innerHeight/Math.sin(view.pitch)**2);setCamera()}
 });
 function pointerEnd(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!moved&&pointers.size===0)tap(e.clientX,e.clientY);if(!pointers.size){started=null;pinchDist=0}}
 $('viewport').addEventListener('pointerup',pointerEnd);$('viewport').addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);started=null});
@@ -769,7 +771,7 @@ sevenControls=installSevenStyleControls({
   if(up.lengthSq()>.001)up.normalize();
   const amount=view.span/Math.max(innerHeight,1);
   view.target.addScaledVector(right,dx*amount);
-  view.target.addScaledVector(up,-dy*amount);
+  view.target.addScaledVector(up,-dy*amount/Math.sin(view.pitch));
   setCamera();
  },
  onHeroDirection:(x,y,power)=>{
