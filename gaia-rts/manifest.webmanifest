@@ -1,0 +1,11 @@
+{
+  "name": "Gaia RTS — Final Fantasy IX fan prototype",
+  "short_name": "Gaia RTS",
+  "description": "Strategia 3D su Gaia, città edificabili e asset originali FF9 — prototipo personale.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#10161e",
+  "theme_color": "#111823"
+}
