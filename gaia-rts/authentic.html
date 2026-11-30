@@ -683,85 +683,65 @@ async function restore(){
  return false;
 }
 function tick(dt){
- if(!ready||paused)return;
- gold+=dt*(2+towns.filter(t=>t.side===1).length);
- for(const u of units){
-  if(u.hp<=0){
-   u.animator.die();
-   u.path=[];u.goal=null;u.target=null;
-   animateUnit(u,false,dt);
-   continue;
+ if(!gameStarted||!ready||paused||!hero)return;
+ // The analog stick is relative to the camera orientation, as in GAM.
+ const axisX=joystick.x+(keys.has('d')||keys.has('arrowright')?1:0)-
+  (keys.has('a')||keys.has('arrowleft')?1:0);
+ const axisY=joystick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-
+  (keys.has('w')||keys.has('arrowup')?1:0);
+ let moving=false,distance=0;
+ if(Math.hypot(axisX,axisY)>.08){
+  const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);
+  const forward=camera.getWorldDirection(new THREE.Vector3());
+  right.y=0;forward.y=0;right.normalize();forward.normalize();
+  const move=right.multiplyScalar(axisX).addScaledVector(forward,-axisY);
+  if(move.lengthSq()>.001){
+   move.normalize().multiplyScalar(hero.speed*dt*Math.min(1,Math.hypot(axisX,axisY)));
+   const x=hero.p.x+move.x,z=hero.p.z+move.z;
+   const ground=cityBuilder?.floorAt(x,z)||onGround(x,z);
+   const data=getSurface(x,z,true);
+   if(ground&&data&&data.slope<58&&Math.abs(ground.y-hero.p.y)<.08){
+    hero.p.copy(ground);hero.g.position.copy(ground);
+    hero.model.rotation.y=headingForMotion(move.x,move.z);
+    moving=true;distance=Math.hypot(move.x,move.z);
+   }
   }
-  u.cooldown=Math.max(0,u.cooldown-dt);
-  const opponents=units.filter(v=>v.side!==u.side&&v.hp>0);
-  let opponent=null,best=Infinity;
-  for(const candidate of opponents){
-   const d=u.p.distanceToSquared(candidate.p);
-   if(d<best){best=d;opponent=candidate}
+ }
+ animateUnit(hero,moving,dt,distance);
+ for(const npc of units){
+  if(npc.role!=='neutral'||npc.hp<=0)continue;
+  // Light local routines for neutral original FFIX NPCs, no enemy behaviour.
+  npc.ai-=dt;
+  if(npc.ai<=0){
+   npc.ai=1.8+Math.random()*2.3;
+   const ang=Math.random()*Math.PI*2;
+   npc.neutralGoal={x:npc.p.x+Math.cos(ang)*.25,z:npc.p.z+Math.sin(ang)*.25};
   }
-  if(opponent&&best<.12*.12&&u.cooldown<=0){
-   opponent.hp-=12;u.cooldown=.8;u.path=[];u.goal=null;
-   u.animator.attack();opponent.animator.hit();
-   if(opponent.hp<=0){opponent.animator.die();selected.delete(opponent.id)}
-  }
-  u.ai-=dt;
-  if(u.side<0&&u.ai<=0){
-   u.ai=2.5+Math.random();
-   const base=towns.find(t=>t.side===1);
-   if(opponent&&best<.85*.85)u.target=opponent;
-   else if(base){u.target=null;issueOrder(u,base.p)}
-  }
-  u.routeTimer-=dt;
-  if(u.target&&u.target.hp>0&&u.routeTimer<=0&&u.p.distanceTo(u.target.p)>.12){
-   issueOrder(u,u.target.p);u.routeTimer=1.3;
-  }
-  let moving=false,travelDistance=0;
-  if(u.path.length){
-   const target=u.path[0];
-   const d=new THREE.Vector3(target.x-u.p.x,0,target.z-u.p.z),len=d.length();
-   if(len<Math.max(.012,u.speed*dt)){u.path.shift()}
+  let walk=false,travel=0;
+  if(npc.neutralGoal){
+   const dx=npc.neutralGoal.x-npc.p.x,dz=npc.neutralGoal.z-npc.p.z;
+   const remain=Math.hypot(dx,dz);
+   if(remain<.035)npc.neutralGoal=null;
    else{
-    d.multiplyScalar(Math.min(len,u.speed*dt)/len);
-    const ground=cityBuilder?.groundAt(u.p.x+d.x,u.p.z+d.z)||onGround(u.p.x+d.x,u.p.z+d.z);
-    if(ground){
-     u.p.copy(ground);u.g.position.copy(ground);
-     u.model.rotation.y=headingForMotion(d.x,d.z);
-     travelDistance=Math.hypot(d.x,d.z);
-     moving=travelDistance>.0001;
-    }else u.path=[];
+    const step=Math.min(npc.speed*dt,remain);
+    const nx=npc.p.x+dx/remain*step,nz=npc.p.z+dz/remain*step;
+    const ground=onGround(nx,nz),data=getSurface(nx,nz,true);
+    if(ground&&data&&data.slope<45&&Math.abs(ground.y-npc.p.y)<.065){
+     npc.p.copy(ground);npc.g.position.copy(ground);
+     npc.model.rotation.y=headingForMotion(dx,dz);
+     walk=true;travel=step;
+    }else npc.neutralGoal=null;
    }
   }
-  animateUnit(u,moving,dt,travelDistance);
+  animateUnit(npc,walk,dt,travel);
  }
- for(const fallen of units.filter(u=>u.hp<=0&&u.animator.finished)){
-  scene.remove(fallen.g);selected.delete(fallen.id);
+ // External resource sites generate a little income. No free production from
+ // a prebuilt town: it exists only after the user creates one.
+ if(cityBuilder&&cityBuilder.resources.length){
+  gold+=dt*cityBuilder.resources.length*.65;
+  if(Math.floor(performance.now()/1000)!==Math.floor((performance.now()-dt*1000)/1000))updateHUD();
  }
- units=units.filter(u=>u.hp>0||!u.animator.finished);
- for(const city of towns){
-  const nearby=units.filter(u=>u.hp>0&&Math.hypot(u.p.x-city.p.x,u.p.z-city.p.z)<city.radius);
-  const ally=nearby.some(u=>u.side===1),enemy=nearby.some(u=>u.side===-1);
-  const claimant=ally&&!enemy?1:enemy&&!ally?-1:0;
-  if(claimant&&city.side!==claimant){
-   city.progress+=dt*24;
-   if(city.progress>=100){
-    city.progress=0;city.side=claimant;
-    city.mesh.children[0].material.color.set(claimant===1?'#74bde5':'#e99283');
-    city.mesh.children[2].material.color.set(claimant===1?'#5f99cb':'#b56464');
-    flash(city.name+' conquistata!');
-   }
-  }else city.progress=Math.max(0,city.progress-dt*8);
- }
- if(towns.filter(t=>t.side===1).length===towns.length&&towns.length){
-  paused=true;$('result-title').textContent='Hai conquistato il continente!';$('result').classList.add('show');
- }
- if(!units.some(u=>u.side===1&&u.hp>0)){
-  // Let the final soldier finish the fall animation before displaying defeat.
-  const stillFalling=units.some(u=>u.side===1&&u.hp<=0&&!u.animator.finished);
-  if(!stillFalling){
-   paused=true;$('result-title').textContent='Esercito sconfitto';$('result').classList.add('show');
-  }
- }
- updateHUD();
+ view.target.lerp(hero.p,Math.min(1,dt*6));setCamera();
 }
 window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);setCamera()});setCamera();
 function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;tick(dt);renderer.render(scene,camera);if(noticeUntil&&t>noticeUntil){noticeUntil=0;$('notice').classList.remove('visible')}requestAnimationFrame(frame)}
