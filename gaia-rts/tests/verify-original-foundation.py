@@ -75,6 +75,8 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
  all_bounds=[doc['accessors'][p['attributes']['POSITION']] for mesh in doc['meshes'] for p in mesh['primitives']]
  max_ext=max(max(a['max'][i] for a in all_bounds)-min(a['min'][i] for a in all_bounds) for i in range(3))
  tile=.12/(1100/max_ext)
+ model_center_x=(max(a['max'][0] for a in all_bounds)+min(a['min'][0] for a in all_bounds))/2
+ model_center_z=(max(a['max'][2] for a in all_bounds)+min(a['min'][2] for a in all_bounds))/2
 
  def nearby(x,z):
   triangles=[]
@@ -115,6 +117,11 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
   return best
 
  def count_plot(x,z):
+  # Match snapVillageOrigin() after fitWorld(): the world-space tile lattice
+  # starts at 0, not at arbitrary raw coordinates. This catches regressions
+  # where tiny shifts turn a previously valid region into a protected cell.
+  x=model_center_x+(round((x-model_center_x)/tile-8)+8)*tile
+  z=model_center_z+(round((z-model_center_z)/tile-8)+8)*tile
   tris=nearby(x,z);allowed=[[False]*16 for _ in range(16)]
   heights=[[0.]*16 for _ in range(16)]
   for tz in range(16):
