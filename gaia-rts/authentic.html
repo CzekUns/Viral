@@ -504,13 +504,7 @@ function updateHUD(){
   button.classList.toggle('active',activeBuild===action);
  }
 }function toMouse(x,y){mouse.x=(x/innerWidth)*2-1;mouse.y=-(y/innerHeight)*2+1;ray.setFromCamera(mouse,camera)}
-function pickGround(x,y){
- toMouse(x,y);
- const cityPoint=cityBuilder?.planeHit(ray);
- if(cityPoint)return new THREE.Vector3(cityPoint.x,cityBuilder.cityY+.03,cityPoint.z);
- const hits=ray.intersectObjects(landMeshes,true);
- return hits[0]?.point||null;
-}
+function pickGround(x,y){toMouse(x,y);return ray.intersectObjects(landMeshes,true)[0]?.point||null}
 function nearUnitOnScreen(x,y,side){
  const mouseP=new THREE.Vector3();
  let best=null,dist=Infinity;
@@ -523,28 +517,20 @@ function nearUnitOnScreen(x,y,side){
  return dist<=30?best:null;
 }
 function tap(x,y){
- if(!ready)return;
- if(activeBuild&&cityBuilder){
-  const p=pickGround(x,y);
-  if(!p){flash('Scegli un terreno di Gaia o un lotto vicino alla città');return}
-  const cost=CITY_BUILDINGS[activeBuild]?.cost??0;
-  if(gold<cost){flash('Servono '+cost+' Gil per '+CITY_BUILDINGS[activeBuild].name);return}
-  const result=cityBuilder.click(activeBuild,p);
-  if(result.ok){gold-=cost;updateHUD()}
-  flash(result.message);
-  return;
- }
- const ally=nearUnitOnScreen(x,y,1);
- if(ally){selected.clear();selected.add(ally.id);for(const u of units)u.selring.visible=selected.has(u.id);updateHUD();return}
- if(!selected.size){flash('Seleziona un personaggio oppure premi Tutte');return}
- const foe=nearUnitOnScreen(x,y,-1);
+ if(!gameStarted||paused||!hero)return;
  const p=pickGround(x,y);
- let sent=0;
- for(const u of units.filter(u=>selected.has(u.id))){
-  if(foe){u.target=foe;u.path=[];u.goal=null;sent++}
-  else if(p){u.target=null;if(issueOrder(u,p))sent++}
+ if(activeBuild){
+  if(!cityBuilder){flash('Fonda prima un villaggio dal MOD');return}
+  const cost=VILLAGE_COSTS[activeBuild]??0;
+  if(gold<cost){flash('Gil insufficienti: servono '+cost);return}
+  if(!p){flash('Tocca un terreno visibile di Gaia');return}
+  const result=cityBuilder.click(activeBuild,p);
+  if(result.ok){gold-=cost;activeBuild=null;updateHUD()}
+  flash(result.message);return;
  }
- if(!sent)flash('Destinazione non raggiungibile: mare o ostacolo');
+ const npc=nearUnitOnScreen(x,y,0);
+ if(npc){flash((npc.npcName||'Abitante')+' · neutrale di '+(npc.home||'Gaia'));return}
+ if(p)flash('Terreno: '+terrainAt(p.x,p.z).kind+' · muoviti con la levetta');
 }
 function zoom(d){view.span=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,view.span*d));setCamera()}
 $('viewport').addEventListener('pointerdown',e=>{$('viewport').setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){pointerId=e.pointerId;started={x:e.clientX,y:e.clientY};moved=false}});
@@ -556,72 +542,75 @@ $('viewport').addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))r
 function pointerEnd(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!moved&&pointers.size===0)tap(e.clientX,e.clientY);if(!pointers.size){started=null;pinchDist=0}}
 $('viewport').addEventListener('pointerup',pointerEnd);$('viewport').addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);started=null});
 $('viewport').addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)},{passive:false});
-$('plus').onclick=()=>zoom(.75);$('minus').onclick=()=>zoom(1.33);
-$('home').onclick=focusSquad;
-$('citybtn').onclick=()=>{
- if(!cityBuilder){flash('La città non è ancora caricata');return}
- $('city-dock').hidden=!$('city-dock').hidden;
- if($('city-dock').hidden){
-  activeBuild=null;
-  for(const b of document.querySelectorAll('[data-city-build]'))b.classList.remove('active');
-  $('city-mode-hint').textContent='Tocca un tipo di costruzione';
- }else focusSquad();
-};
-for(const button of document.querySelectorAll('[data-city-build]')){
- button.onclick=()=>{
-  const mode=button.dataset.cityBuild;
-  if(mode==='off'){activeBuild=null;$('city-dock').hidden=true}
-  else{
-   activeBuild=mode;
-   if(mode==='lumber'||mode==='mine'){
-    const target=cityBuilder?.siteTarget(mode);
-    if(target){view.target.copy(target);view.span=6;setCamera()}
-   }else focusSquad();
-  }
-  for(const b of document.querySelectorAll('[data-city-build]'))
-   b.classList.toggle('active',b.dataset.cityBuild===activeBuild);
-  $('city-mode-hint').textContent=activeBuild==='expansion'?'Tocca terreno confinante':
-    activeBuild==='lumber'||activeBuild==='mine'?'Tocca il giacimento luminoso':
-    activeBuild?'Tocca un tile libero per costruire':'Tocca un tipo di costruzione';
-  if(activeBuild)flash('Modalità '+CITY_BUILDINGS[activeBuild].name+' · tocca il terreno');
-  updateHUD();
- };
+const stick=$('touch-stick'),knob=$('stick-knob');
+let stickId=null;
+function updateStick(e){
+ const rect=stick.getBoundingClientRect(),r=Math.min(rect.width,rect.height)*.29;
+ const x=(e.clientX-rect.left-rect.width/2)/r,y=(e.clientY-rect.top-rect.height/2)/r;
+ const m=Math.max(1,Math.hypot(x,y));
+ joystick={x:x/m,y:y/m};
+ knob.style.transform='translate('+(joystick.x*r*.85).toFixed(1)+'px,'+(joystick.y*r*.85).toFixed(1)+'px)';
 }
-$('all').onclick=()=>{selected=new Set(units.filter(u=>u.side===1).map(u=>u.id));for(const u of units)u.selring.visible=selected.has(u.id);updateHUD()};
-$('move').onclick=()=>flash('Seleziona le unità, poi tocca il terreno');
-$('fight').onclick=()=>{
- const allies=units.filter(u=>u.hp>0&&u.side===1&&selected.has(u.id));
- if(!allies.length){flash('Seleziona una unità o premi ▣ Tutte');return}
- for(const u of allies)u.animator.attack();
- flash('Attacco animato! Ora tocca un nemico per far combattere la squadra.');
-};
-$('recruit').onclick=()=>{const base=towns.find(t=>t.name==='Lindblum');if(!base||gold<60)return;gold-=60;const u=newUnit(base.p.x+(Math.random()-.5)*.3,base.p.z+.14,1,unitID);if(u){selected.clear();selected.add(u.id);for(const p of units)p.selring.visible=selected.has(p.id)}else{gold+=60;flash('Nessuna zona libera per reclutare')}updateHUD()};
-$('pause').onclick=()=>{paused=!paused;updateHUD()};
-$('restart').onclick=()=>setupUnits();
+function resetStick(){stickId=null;joystick={x:0,y:0};knob.style.transform='translate(0,0)'}
+stick.addEventListener('pointerdown',e=>{
+ if(!gameStarted)return;e.preventDefault();
+ stickId=e.pointerId;stick.setPointerCapture?.(e.pointerId);updateStick(e);
+});
+stick.addEventListener('pointermove',e=>{if(stickId===e.pointerId)updateStick(e)});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+ stick.addEventListener(type,e=>{if(stickId===e.pointerId)resetStick()});
+const keys=new Set();
+document.addEventListener('keydown',e=>{
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','W','A','S','D'].includes(e.key)){
+  keys.add(e.key.toLowerCase());e.preventDefault();
+ }
+ if(e.key==='Escape'&&gameStarted&&$('new-game').hidden)
+  $('menu').hidden?openMod():closeMod();
+});
+document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+function openMod(){
+ if(!assetReady)return;
+ paused=true;resetStick();$('menu').hidden=false;
+ $('mod-toggle').setAttribute('aria-expanded','true');updateHUD();
+}
+function closeMod(){
+ $('menu').hidden=true;$('mod-toggle').setAttribute('aria-expanded','false');
+ paused=!gameStarted||!$('new-game').hidden;
+}
+$('mod-toggle').onclick=()=>{$('menu').hidden?openMod():closeMod()};
+$('menu-close').onclick=closeMod;
 $('retry').onclick=()=>location.reload();
 async function toggleFullscreen(){
  try{
-  if(document.fullscreenElement){
-   await document.exitFullscreen();
-   return;
-  }
+  if(document.fullscreenElement){await document.exitFullscreen();return}
   if(!document.documentElement.requestFullscreen)throw Error('non supportato');
   await document.documentElement.requestFullscreen();
-  // Screen Orientation locking is optional: browsers generally require
-  // fullscreen and still may deny it. Portrait players see a blocking overlay.
-  try{await screen.orientation?.lock?.('landscape')}catch(error){
-   console.info('Blocco orientamento non disponibile, ruotare il telefono',error);
-  }
- }catch(error){
-  flash('Fullscreen non disponibile in questo browser. Usa la modalità orizzontale.');
- }
+  try{await screen.orientation?.lock?.('landscape')}catch(e){console.info('Ruota manualmente lo smartphone',e)}
+ }catch(e){flash('Fullscreen non supportato dal browser')}
 }
-$('fullscreen').onclick=toggleFullscreen;
 document.addEventListener('fullscreenchange',()=>{
- $('fullscreen').textContent=document.fullscreenElement?'⤡':'⛶';
- $('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Esci da schermo intero':'Attiva schermo intero');
+ $('fullscreen').textContent=document.fullscreenElement?'⤡ Esci fullscreen':'⛶ Fullscreen';
  setCamera();
 });
+for(const button of document.querySelectorAll('[data-action]')){
+ button.onclick=()=>{
+  const action=button.dataset.action;
+  if(action==='new-game'){closeMod();showNewGame();return}
+  if(action==='fullscreen'){toggleFullscreen();return}
+  if(action==='zoom-in'){zoom(.77);return}
+  if(action==='zoom-out'){zoom(1.30);return}
+  if(action==='focus'){focusSquad();closeMod();return}
+  if(action==='pause'){paused=false;closeMod();flash('Partita ripresa');return}
+  if(action==='found'){closeMod();foundVillage();return}
+  if(VILLAGE_COSTS[action]!==undefined){
+   if(!cityBuilder){flash('Prima fonda un villaggio');return}
+   activeBuild=action;closeMod();
+   flash(action==='expansion'?'Tocca un lotto confinante 16×16':
+    action==='lumber'?'Tocca una foresta':action==='mine'?'Tocca una roccia':
+    'Tocca un tile libero per costruire');
+  }
+ };
+}
 async function importStarter(file){
  if(!file)return false;
  const status=$('hint');
@@ -658,8 +647,9 @@ async function importStarter(file){
  await store('unit-names',new TextEncoder().encode(JSON.stringify(unitAssets.map((a,i)=>a.userData?.gaiaDisplayName||'FF9 unit '+i))).buffer);
   }catch(err){console.warn('Impossibile memorizzare tutti gli asset nel browser',err)}
   status.textContent='Pronto: Overworld originale + '+unitAssets.length+' modelli FF9. Comandi touch attivi.';
-  setupUnits();
-  return ready;
+  assetReady=!!world&&unitAssets.length>0;
+  if(assetReady){$('loading').hidden=true;showNewGame()}
+  return assetReady;
  }catch(err){
   console.error(err);status.textContent='Caricamento non riuscito: '+err.message;
   return false;
@@ -685,8 +675,9 @@ async function restore(){
    }
   }
   if(world&&unitAssets.length){
-   setupUnits();
-   return ready;
+   assetReady=true;
+   $('loading').hidden=true;showNewGame();
+   return true;
   }
  }catch(error){console.warn('Asset FF9 in cache non utilizzabili',error)}
  return false;
@@ -788,7 +779,7 @@ async function boot(){
    const bytes=new Uint8Array(bin.length);
    for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
    await importStarter(new Blob([bytes],{type:'application/zip'}));
-   if(ready)return;
+   if(assetReady)return;
   }catch(err){console.error('Embedded original asset load failed',err);flash('Errore nel pacchetto incorporato: '+err.message)}
  }
  // The Github Pages build serves the uploaded starter ZIP beside the game.
@@ -810,7 +801,7 @@ async function boot(){
     payload=new Blob(parts,{type:'application/zip'});
    }else payload=await response.blob();
    await importStarter(payload);
-   if(ready)return;
+   if(assetReady)return;
   }
  }catch(e){console.info('Pacchetto automatico non disponibile',e)}
  if(await restore())return;
