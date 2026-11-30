@@ -118,7 +118,7 @@ scene.add(new THREE.HemisphereLight('#e3e2d1','#5b6463',2.5));
 const sun=new THREE.DirectionalLight('#ffebc4',2.5);sun.position.set(-280,550,160);scene.add(sun);
 const camera=new THREE.OrthographicCamera(-200,200,120,-120,.1,9500);
 // Tactical ground-level camera: 10x closer than the previous 105-unit opening view.
-const MAP_WORLD_SIZE=1100,START_ZOOM=7.5,MIN_ZOOM=.65,MAX_ZOOM=70;
+const MAP_WORLD_SIZE=1100,START_ZOOM=3.45,MIN_ZOOM=.36,MAX_ZOOM=70;
 const UNIT_WORLD_HEIGHT=.065; // A further 1/10, matching miniature tile scale.
 let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:.6,pitch:1.19};
 const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
@@ -144,10 +144,9 @@ function setCamera(){
  camera.top=view.span/2;camera.bottom=-view.span/2;camera.updateProjectionMatrix();
 }
 function focusSquad(){
- const target=cityBuilder?.cityCenter||units.find(u=>u.side===1)?.p;
- if(!target){flash('Nessuna città da centrare');return}
- view.target.copy(target);view.span=START_ZOOM;setCamera();
- flash('Lindblum · 64×64 tile · pizzica per vedere i dettagli');
+ if(!hero){flash('Scegli prima il tuo eroe');return}
+ view.target.copy(hero.p);view.span=START_ZOOM;setCamera();
+ flash('Telecamera centrata su '+(chosenHero?.name||'eroe'));
 }
 function fitWorld(gltf){
  if(world)scene.remove(world);world=gltf.scene;
@@ -276,7 +275,7 @@ function terrainAt(x,z){
  return sample?classifyGaiaTerrain(sample):classifyGaiaTerrain({material:'sea'});
 }
 function nearGround(x,z,maxRadius=35){
- let p=cityBuilder?.groundAt(x,z)||onGround(x,z);if(p)return p;
+ let p=cityBuilder?.floorAt(x,z)||onGround(x,z);if(p)return p;
  for(let r=surfaceStep;r<=maxRadius;r+=surfaceStep)for(let k=0;k<20;k++){
   const angle=Math.PI*2*k/20;p=onGround(x+Math.cos(angle)*r,z+Math.sin(angle)*r);
   if(p)return p;
@@ -313,16 +312,14 @@ function pathTo(from,to){
  }
  return [];
 }
-function issueOrder(u,p){const route=cityBuilder?.findPath(u.p,p)??pathTo(u.p,p);u.path=route;u.goal=route.length?route[route.length-1]:null;return !!route.length}
+function issueOrder(u,p){const route=pathTo(u.p,p);u.path=route;u.goal=route.length?route[route.length-1]:null;return !!route.length}
 function ring(color,r){const geometry=new THREE.RingGeometry(Math.max(.03,r-Math.min(.9,r*.19)),r,42);const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.92,depthWrite:false});const ring=new THREE.Mesh(geometry,material);ring.rotation.x=-Math.PI/2;return ring}
 function clearUnits(){
  if(cityBuilder){cityBuilder.dispose();cityBuilder=null}
- activeBuild=null;
  for(const u of units)scene.remove(u.g);
- units=[];selected.clear();
+ units=[];selected.clear();hero=null;chosenHero=null;activeBuild=null;joystick={x:0,y:0};
  for(const c of towns)scene.remove(c.mesh);
- towns=[];unitID=0;ready=false;
- $('city-dock').hidden=true;
+ towns=[];unitID=0;ready=false;gameStarted=false;
 }
 function setCity(name,rawX,rawZ,side){
  const where=toWorld(rawX,rawZ),p=nearGround(where.x,where.z,65);
@@ -334,12 +331,12 @@ function setCity(name,rawX,rawZ,side){
  mesh.position.copy(p);mesh.position.y+=.035;scene.add(mesh);
  towns.push({name,p,side,mesh,progress:0,radius:1.6});return true;
 }
-function newUnit(x,z,side,variantIndex){
- const p=nearGround(x,z,17);if(!p||!unitAssets.length)return null;
+function newUnit(x,z,side,variantIndex,assetOverride=null){
+ const p=nearGround(x,z,17);if(!p||(!unitAssets.length&&!assetOverride))return null;
  const faction=side===1?'ally':'enemy';
  const choices=unitAssets.map((_,i)=>i).filter(i=>unitRoles[i]===faction);
  const assetIndex=choices.length?choices[variantIndex%choices.length]:variantIndex%unitAssets.length;
- const asset=unitAssets[assetIndex],g=new THREE.Group();
+ const asset=assetOverride||unitAssets[assetIndex],g=new THREE.Group();
  // GLB static models have no armature; build morph poses once per asset.
  // Native clips, when present, retain priority in the animator.
  prepareFF9Animations(asset,THREE,asset.userData?.gaiaDisplayName||asset.scene.name||('FF9_unit_'+assetIndex));
@@ -352,53 +349,161 @@ function newUnit(x,z,side,variantIndex){
  const center=b.getCenter(new THREE.Vector3());
  model.position.x-=center.x;model.position.z-=center.z;
  g.add(model);
- const selring=ring(side===1?'#96d3ff':'#e4a19a',.045);
+ const selring=ring(side===1?'#96d3ff':side===0?'#d4c89e':'#e4a19a',.045);
  g.add(selring);g.position.copy(p);scene.add(g);
  const id=++unitID;
  const animator=createFF9Animator(model,asset.animations||[],THREE,id,b.getSize(new THREE.Vector3()).y,asset.userData?.gaiaAnimationProfile||'standard');
  selring.visible=false;
  const u={id,p:new THREE.Vector3(p.x,p.y,p.z),side,g,model,selring,animator,
   hp:100,goal:null,path:[],target:null,cooldown:0,routeTimer:0,
-  speed:side===1?.12:.105,ai:Math.random()+1};
+  speed:side===1?.32:side===0?.10:.20,ai:Math.random()+1,role:side===0?'neutral':side===1?'hero':'enemy'};
  units.push(u);return u;
 }
 function animateUnit(u,moving,dt,distance=0){
  u.animator.update(dt,moving,distance);
 }
-function setupUnits(){
- clearUnits();gold=240;
- if(!world||!unitAssets.length)return;
- // Mist Continent landmarks are provisional gameplay anchors on the REAL 3D terrain.
- // Raw source mesh coordinates (before fitting to the viewport), not fake terrain.
- setCity('Lindblum',-980,-860,1);
- setCity('Burmecia',-1040,-675,-1);
- setCity('Alexandria',-1210,-940,-1);
- const l=towns.find(c=>c.name==='Lindblum'),a=towns.find(c=>c.name==='Alexandria'),b=towns.find(c=>c.name==='Burmecia');
- if(l){
-  cityBuilder=createGaiaCityBuilder({THREE,scene,center:l.p,getGround:onGround,terrainAt,
-   onChange:()=>{$('tiles-count').textContent=cityBuilder.buildableCount.toLocaleString('it-IT');updateHUD()}});
-  l.mesh.visible=false; // The actual city replaces its old symbolic marker.
-  $('city-dock').hidden=false;
-  $('tiles-count').textContent=cityBuilder.buildableCount.toLocaleString('it-IT');
+// Never prebuild the old Lindblum city. Gaia now starts with one chosen hero.
+let sessionNumber=0;
+async function loadOriginalModel(path,name){
+ if(neutralModels.has(path))return neutralModels.get(path);
+ const response=await fetch(assetUrl(path),{cache:'force-cache'});
+ if(!response.ok)throw Error('Asset non disponibile ('+response.status+'): '+name);
+ const asset=await loadGLB(await response.arrayBuffer());
+ asset.userData={...(asset.userData||{}),gaiaDisplayName:name};
+ neutralModels.set(path,asset);
+ return asset;
+}
+async function heroAsset(choice){
+ const builtIn=unitAssets.find(a=>{
+  const label=String(a.userData?.gaiaDisplayName||'').toLowerCase();
+  return label===choice.match||label===choice.name.toLowerCase()||
+   label.startsWith(choice.match+' ');
+ });
+ return builtIn||await loadOriginalModel(choice.asset,choice.name);
+}
+function showNewGame(){
+ if(!assetReady){flash('Sto ancora caricando Gaia');return}
+ const list=$('hero-list');
+ list.replaceChildren();
+ for(const choice of HEROES){
+  const button=document.createElement('button');
+  button.type='button';button.dataset.hero=choice.id;
+  const strong=document.createElement('strong');strong.textContent=choice.name;
+  const small=document.createElement('small');small.textContent=choice.home;
+  button.append(strong,small);
+  button.onclick=()=>startHeroGame(choice.id);
+  list.append(button);
  }
- if(l)for(let i=0;i<6;i++)newUnit(l.p.x+(i%3)*.15-.15,l.p.z+Math.floor(i/3)*.15+.06,1,i);
- if(a)for(let i=0;i<3;i++)newUnit(a.p.x+(i%3)*.07-.07,a.p.z+.15,-1,i);
- if(b)for(let i=0;i<3;i++)newUnit(b.p.x+(i%3)*.07-.07,b.p.z+.15,-1,i);
- ready=units.some(u=>u.side===1);paused=false;
- const firstAlly=units.find(u=>u.side===1);
- view.target.copy(cityBuilder?.cityCenter||firstAlly?.p||l?.p||view.target);view.span=START_ZOOM;setCamera();
- $('result').classList.remove('show');
- flash('Lindblum 64×64 · '+units.length+' miniature · 🏗 costruisci / espandi');
- updateHUD();
+ $('new-game-status').textContent='Scegli l’eroe con cui iniziare.';
+ $('menu').hidden=true;$('new-game').hidden=false;
+ paused=true;
+}
+async function startHeroGame(id){
+ if(startingGame)return;
+ const choice=chooseHero(id);
+ if(!choice||!assetReady||!world)return;
+ startingGame=true;
+ const stamp=++sessionNumber;
+ for(const button of $('hero-list').querySelectorAll('button'))button.disabled=true;
+ $('new-game-status').textContent='Caricamento di '+choice.name+'…';
+ try{
+  const model=await heroAsset(choice);
+  clearUnits();
+  // Existing city coordinates are provisional references to the original GLB.
+  setCity('Lindblum',-980,-860,0);
+  setCity('Burmecia',-1040,-675,0);
+  setCity('Alexandria',-1210,-940,0);
+  const landmark=towns.find(t=>t.name===choice.anchor);
+  if(!landmark)throw Error('Luogo di partenza non caricato');
+  const pos=findHeroStart(landmark.p,onGround,terrainAt)||
+   nearGround(landmark.p.x+2,landmark.p.z+2,70);
+  if(!pos)throw Error('Nessun terreno percorribile vicino al luogo iniziale');
+  const actor=newUnit(pos.x,pos.z,1,0,model);
+  if(!actor)throw Error('Impossibile creare il personaggio 3D');
+  hero=actor;chosenHero=choice;hero.role='hero';
+  selected=new Set([hero.id]);hero.selring.visible=false;
+  gold=180;ready=true;gameStarted=true;paused=false;
+  try{
+   localStorage.removeItem('gaia-rts-city-lindblum-v1');
+   localStorage.removeItem('gaia-rts-village-v1');
+  }catch(_){}
+  view.target.copy(hero.p);view.span=START_ZOOM;setCamera();
+  $('new-game').hidden=true;
+  $('loading').hidden=true;
+  updateHUD();
+  flash(choice.name+' · '+choice.home+' · apri MOD per fondare il villaggio');
+  loadNeutralNeighbours(stamp,choice).catch(e=>console.warn('NPC neutrali non caricati',e));
+ }catch(error){
+  console.error(error);
+  $('new-game-status').textContent='Impossibile iniziare: '+error.message;
+  for(const button of $('hero-list').querySelectorAll('button'))button.disabled=false;
+ }finally{startingGame=false}
+}
+async function loadNeutralNeighbours(stamp,choice){
+ const roster=NEUTRAL_ASSETS[choice.anchor]||[];
+ for(let i=0;i<roster.length;i++){
+  if(stamp!==sessionNumber||!hero)return;
+  const def=roster[i];
+  try{
+   const asset=await loadOriginalModel(def.file,def.name);
+   if(stamp!==sessionNumber||!hero)return;
+   const a=(i+.5)*Math.PI*.56,r=.40+(i%2)*.31;
+   const x=hero.p.x+Math.cos(a)*r,z=hero.p.z+Math.sin(a)*r;
+   const p=nearGround(x,z,1.4);
+   if(!p||Math.abs(p.y-hero.p.y)>.25)continue;
+   const npc=newUnit(p.x,p.z,0,0,asset);
+   if(npc){npc.npcName=def.name;npc.home=choice.anchor}
+   updateHUD();
+  }catch(error){console.warn('NPC '+def.name+' non disponibile',error)}
+ }
+}
+function findVillageNearPlayer(){
+ if(!hero)return null;
+ // Prefer the closest possible real-world terrain, never a synthetic plateau
+ // above a mountain: every tile AND its relief must pass the zoning test.
+ for(const radius of [0,.55,1,1.7,2.5,3.5,5,7,9]){
+  for(let i=0;i<(radius?16:1);i++){
+   const angle=i*Math.PI/8;
+   const x=hero.p.x+Math.cos(angle)*radius;
+   const z=hero.p.z+Math.sin(angle)*radius;
+   const origin=towns.find(t=>t.name===chosenHero?.anchor);
+   if(origin&&Math.hypot(x-origin.p.x,z-origin.p.z)<1.25)continue;
+   // Cheap guard on corners before checking the full 256 tiles.
+   const half=16*CITY_TILE*.46;
+   const candidates=[[x,z],[x+half,z+half],[x-half,z-half],[x+half,z-half],[x-half,z+half]];
+   if(candidates.some(([px,pz])=>!terrainAt(px,pz).buildable))continue;
+   const valid=validateVillageSite({x,z},onGround,terrainAt);
+   if(valid.ok)return {x,z,y:valid.height};
+  }
+ }
+ return null;
+}
+function foundVillage(){
+ if(!hero||cityBuilder)return flash(cityBuilder?'Hai già fondato un villaggio':'Seleziona prima un eroe');
+ const position=findVillageNearPlayer();
+ if(!position)return flash('Nessuna pianura adatta qui: sposta l’eroe lontano da montagne e foreste');
+ const result=createGaiaVillage({THREE,scene,center:position,
+  getGround:onGround,terrainAt,name:'Villaggio di '+chosenHero.name});
+ if(!result.ok)return flash('Terreno non edificabile: '+result.reason);
+ cityBuilder=result;
+ gold=Math.max(0,gold-0);updateHUD();
+ view.target.copy(result.center);view.span=2.9;setCamera();
+ flash('Villaggio 16×16 fondato! Nessun edificio iniziale. Espandilo dal MOD.');
 }
 function updateHUD(){
- $('gold').textContent=Math.floor(gold);$('count').textContent=units.filter(u=>u.side===1).length;$('towns').textContent=towns.filter(t=>t.side===1).length;
- $('recruit').disabled=!ready||gold<60;$('all').disabled=!ready;
- $('move').disabled=!ready;$('fight').disabled=!ready;
- $('hint').textContent=!ready?(world?'Mappa FF9 caricata: attendi i personaggi 3D':'Caricamento Overworld FF9 originale…'):(selected.size?selected.size+' unità selezionate · tocca il terreno per muoverle':'Gaia 3D originale sotto · 64×64 tile edificabili · 🏗 per costruire');
- $('pause').textContent=paused?'▶ Riprendi':'Ⅱ Pausa';
-}
-function toMouse(x,y){mouse.x=(x/innerWidth)*2-1;mouse.y=-(y/innerHeight)*2+1;ray.setFromCamera(mouse,camera)}
+ $('gold').textContent=Math.floor(gold);
+ $('hero-name').textContent=chosenHero?.name||'—';
+ $('count').textContent=units.filter(u=>u.role==='neutral'&&u.hp>0).length;
+ $('towns').textContent=cityBuilder?.tileCount||0;
+ for(const button of document.querySelectorAll('[data-action]')){
+  const action=button.dataset.action;
+  if(['house','warehouse','barracks','expansion','lumber','mine'].includes(action))
+   button.disabled=!gameStarted||!cityBuilder;
+  if(action==='found')button.disabled=!gameStarted||!!cityBuilder;
+  if(action==='pause')button.textContent=paused?'▶ Riprendi':'Ⅱ Pausa';
+  button.classList.toggle('active',activeBuild===action);
+ }
+}function toMouse(x,y){mouse.x=(x/innerWidth)*2-1;mouse.y=-(y/innerHeight)*2+1;ray.setFromCamera(mouse,camera)}
 function pickGround(x,y){
  toMouse(x,y);
  const cityPoint=cityBuilder?.planeHit(ray);
