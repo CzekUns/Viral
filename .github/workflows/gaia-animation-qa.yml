@@ -12,6 +12,8 @@ on:
       - 'gaia-rts/game-setup.js'
       - 'gaia-rts/seven-touch-controls.js'
       - 'gaia-rts/world-grid.js'
+      - 'gaia-rts/house-sprites.js'
+      - 'gaia-rts/house-atlas-preview.js'
       - 'gaia-rts/tests/**'
       - '.github/workflows/gaia-animation-qa.yml'
   pull_request:
@@ -24,6 +26,8 @@ on:
       - 'gaia-rts/game-setup.js'
       - 'gaia-rts/seven-touch-controls.js'
       - 'gaia-rts/world-grid.js'
+      - 'gaia-rts/house-sprites.js'
+      - 'gaia-rts/house-atlas-preview.js'
       - 'gaia-rts/tests/**'
 
 permissions:
@@ -48,6 +52,8 @@ jobs:
           node --check gaia-rts/game-setup.js
           node --check gaia-rts/seven-touch-controls.js
           node --check gaia-rts/world-grid.js
+          node --check gaia-rts/house-sprites.js
+          node --check gaia-rts/house-atlas-preview.js
       - name: Verify gameplay module syntax
         shell: bash
         run: |
