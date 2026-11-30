@@ -61,6 +61,15 @@ button:disabled{opacity:.40}
 @media (pointer:fine),(orientation:portrait){#mobileRtsPad{display:none!important}}
 #notice{position:fixed;z-index:48;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#172821e8;border:1px solid #bda774;border-radius:6px;max-width:72vw;padding:7px 12px;text-align:center;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 #notice.visible{opacity:1}
+#founding-tools{position:fixed;z-index:55;top:calc(11px + env(safe-area-inset-top));
+ left:50%;transform:translateX(-50%);width:min(470px,65vw);
+ background:#172a21ed;border:2px solid #d6c28f;border-radius:8px;
+ padding:8px 10px;box-shadow:0 4px 22px #000a;display:flex;align-items:center;gap:9px}
+#founding-tools span{font-size:11px;color:#efe1bd;flex:1;line-height:1.35}
+#founding-tools button{min-height:42px;padding:5px 10px;border-radius:5px;font-size:12px;flex-shrink:0}
+#confirm-foundation{background:#45673b}
+@media(max-width:650px){#founding-tools{width:min(490px,75vw);top:4px;padding:4px}
+#founding-tools span{font-size:10px}#founding-tools button{padding:4px 7px;min-height:36px}}
 #loading{position:fixed;z-index:85;inset:0;background:#101b20ed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:25px;text-align:center}
 #loading strong{font:26px Georgia,serif;color:#edce84}
 #hint{font-size:13px;color:#e5ddcb}
@@ -111,14 +120,19 @@ button:disabled{opacity:.40}
  aria-label="Tieni premuto per impartire ordini alternativi">MOD</button>
 </div>
 <div id="notice" role="status" aria-live="polite"></div>
+<div id="founding-tools" hidden role="group" aria-label="Fondazione villaggio">
+ <span id="founding-status" role="status">Tocca il terreno per scegliere il villaggio 16×16.</span>
+ <button id="confirm-foundation" disabled type="button">✓ Fonda</button>
+ <button id="cancel-foundation" type="button">✕ Annulla</button>
+</div>
 <div id="loading"><strong>GAIA RTS</strong><span id="hint" role="status" aria-live="polite">Caricamento automatico di Gaia…</span><button id="retry" hidden>Riprova caricamento</button></div>
 <div id="menu" hidden>
  <div class="menu-card">
- <div class="menu-head"><h2>MOD · Gaia RTS</h2><button id="menu-close">RIPRENDI</button></div>
+ <div class="menu-head"><h2>Gaia RTS · Menu</h2><button id="menu-close">RIPRENDI</button></div>
  <div class="menu-stats">Eroe: <b id="hero-name">—</b> · Gil <b id="gold">180</b> · Abitanti <b id="count">0</b> · Tile <b id="towns">0</b></div>
  <div class="menu-label">Villaggio e risorse</div>
  <div class="menu-options">
-  <button data-action="found">🏕 Fonda villaggio</button>
+  <button data-action="found">🏕 Scegli terreno villaggio</button>
   <button data-action="house">🏠 Casa · 20</button>
   <button data-action="warehouse">📦 Magazzino · 40</button>
   <button data-action="barracks">⚔ Caserma · 100</button>
@@ -175,7 +189,7 @@ const UNIT_WORLD_HEIGHT=.065; // A further 1/10, matching miniature tile scale.
 let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:.6,pitch:1.19};
 const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
-let cityBuilder=null,activeBuild=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
+let cityBuilder=null,activeBuild=null,pendingVillage=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
 let joystick={x:0,y:0},neutralModels=new Map(),startingGame=false,manualPause=false;
 let cameraFollowsHero=true,sevenControls=null;
 let mapInfo={originalCenter:new THREE.Vector3(),scale:1},surfaceCells=new Map(),surfaceTris=[],surfaceBounds=null;const surfaceStep=10;
@@ -370,6 +384,8 @@ function issueOrder(u,p){const route=pathTo(u.p,p);u.path=route;u.goal=route.len
 function ring(color,r){const geometry=new THREE.RingGeometry(Math.max(.03,r-Math.min(.9,r*.19)),r,42);const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.92,depthWrite:false});const ring=new THREE.Mesh(geometry,material);ring.rotation.x=-Math.PI/2;return ring}
 function clearUnits(){
  if(cityBuilder){cityBuilder.dispose();cityBuilder=null}
+ if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
+ $('founding-tools').hidden=true;
  for(const u of units)scene.remove(u.g);
  units=[];selected.clear();hero=null;chosenHero=null;activeBuild=null;joystick={x:0,y:0};
  sevenControls?.reset();cameraFollowsHero=true;
@@ -437,6 +453,7 @@ async function heroAsset(choice){
  return builtIn||await loadOriginalModel(choice.asset,choice.name);
 }
 function showNewGame(){
+ cancelFounding(true);
  if(!assetReady){flash('Sto ancora caricando Gaia');return}
  const list=$('hero-list');
  list.replaceChildren();
@@ -513,43 +530,63 @@ async function loadNeutralNeighbours(stamp,choice){
   }catch(error){console.warn('NPC '+def.name+' non disponibile',error)}
  }
 }
-function findVillageNearPlayer(){
- if(!hero)return null;
- // Prefer the closest possible real-world terrain, never a synthetic plateau
- // above a mountain: every tile AND its relief must pass the zoning test.
- for(const radius of [0,.55,1,1.7,2.5,3.5,5,7,9]){
-  for(let i=0;i<(radius?16:1);i++){
-   const angle=i*Math.PI/8;
-   const x=hero.p.x+Math.cos(angle)*radius;
-   const z=hero.p.z+Math.sin(angle)*radius;
-   const origin=towns.find(t=>t.name===chosenHero?.anchor);
-   if(origin&&Math.hypot(x-origin.p.x,z-origin.p.z)<1.25)continue;
-   // Cheap guard on corners before checking the full 256 tiles.
-   const half=16*CITY_TILE*.46;
-   const candidates=[[x,z],[x+half,z+half],[x-half,z-half],[x+half,z-half],[x-half,z+half]];
-   if(candidates.filter(([px,pz])=>terrainAt(px,pz).buildable).length<2)continue;
-   const valid=validateVillageSite({x,z},onGround,terrainAt);
-   if(valid.ok)return {x,z,y:valid.height};
-  }
- }
- return null;
-}
-function foundVillage(){
- if(!hero||cityBuilder)return flash(cityBuilder?'Hai già fondato un villaggio':'Seleziona prima un eroe');
- const position=findVillageNearPlayer();
- if(!position)return flash('Nessuna pianura adatta qui: sposta l’eroe lontano da montagne e foreste');
- const result=createGaiaVillage({THREE,scene,center:position,
-  getGround:onGround,terrainAt,name:'Villaggio di '+chosenHero.name});
- if(!result.ok)return flash('Terreno non edificabile: '+result.reason);
- cityBuilder=result;
- // Keep the new village in camera view by placing the founder on its actual
- // surveyed flat tile instead of snapping the camera back to a distant NPC.
- const landing=result.center;
- hero.p.copy(landing);hero.g.position.copy(landing);
+function cancelFounding(silent=false){
+ if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
+ if(activeBuild==='found')activeBuild=null;
+ $('founding-tools').hidden=true;
+ $('confirm-foundation').disabled=true;
+ if(!silent)flash('Fondazione annullata');
  updateHUD();
- view.target.copy(result.center);view.span=2.9;setCamera();
- flash('Villaggio 16×16 fondato! Nessun edificio iniziale. Espandilo dal MOD.');
 }
+function beginFounding(){
+ if(!hero||!gameStarted){flash('Prima scegli un eroe');return}
+ if(cityBuilder){flash('Hai già fondato il tuo villaggio');return}
+ if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
+ activeBuild='found';
+ $('founding-tools').hidden=false;
+ $('confirm-foundation').disabled=true;
+ $('founding-status').textContent='Tocca una zona vicina al tuo eroe per vedere i tile edificabili.';
+ flash('Fonda villaggio · scegli tu dove posizionarlo');
+ updateHUD();
+}
+function previewFoundingAt(p){
+ if(!hero||!p)return;
+ if(Math.hypot(p.x-hero.p.x,p.z-hero.p.z)>6.5){
+  $('founding-status').textContent='Troppo distante dall’eroe: scegli entro 6,5 unità.';
+  flash('Villaggio troppo lontano dall’eroe');
+  return;
+ }
+ const result=createGaiaVillage({THREE,scene,
+  center:{x:p.x,z:p.z},getGround:onGround,terrainAt,
+  name:'Anteprima villaggio '+chosenHero.name,preview:true});
+ if(!result.ok){
+  $('founding-status').textContent='Non edificabile: '+result.reason;
+  $('confirm-foundation').disabled=!pendingVillage;
+  flash('Terreno non adatto: '+result.reason);
+  return;
+ }
+ if(pendingVillage)pendingVillage.dispose();
+ pendingVillage=result;
+ $('confirm-foundation').disabled=false;
+ $('founding-status').textContent=result.buildableTileCount+
+  '/256 tile edificabili · Conferma oppure tocca un altro punto.';
+ flash('Anteprima: '+result.buildableTileCount+' tile edificabili · conferma per fondare');
+}
+function confirmFounding(){
+ if(!pendingVillage||cityBuilder||!hero)return;
+ cityBuilder=pendingVillage;pendingVillage=null;
+ cityBuilder.setPreview(false);
+ activeBuild=null;
+ $('founding-tools').hidden=true;
+ $('confirm-foundation').disabled=true;
+ // Neither hero nor camera moves: founding is a construction order, not
+ // teleportation to a distant automatically chosen site.
+ updateHUD();
+ flash('Villaggio fondato: '+cityBuilder.buildableTileCount+
+  ' tile utilizzabili. Nessuna costruzione iniziale.');
+}
+$('confirm-foundation').onclick=confirmFounding;
+$('cancel-foundation').onclick=()=>cancelFounding();
 function updateHUD(){
  $('gold').textContent=Math.floor(gold);
  $('hero-name').textContent=chosenHero?.name||'—';
@@ -582,12 +619,17 @@ function tap(x,y){
  // Seven Kingdoms semantics: MOD is held while interacting with the map.
  // MOD + touch is an alternative order, never the game-options menu.
  if(sevenControls?.isModHeld()){
+  if(activeBuild==='found'){cancelFounding();return}
   if(activeBuild){activeBuild=null;updateHUD();flash('Costruzione annullata con MOD');return}
   if(p&&hero){hero.manualGoal=p.clone();cameraFollowsHero=true;
    flash('Ordine di movimento impartito a '+chosenHero.name);return}
  }
+ if(activeBuild==='found'){
+  if(p)previewFoundingAt(p);else flash('Tocca un terreno di Gaia');
+  return;
+ }
  if(activeBuild){
-  if(!cityBuilder){flash('Fonda prima un villaggio dal MOD');return}
+  if(!cityBuilder){flash('Fonda prima un villaggio dal menu');return}
   const cost=VILLAGE_COSTS[activeBuild]??0;
   if(gold<cost){flash('Gil insufficienti: servono '+cost);return}
   if(!p){flash('Tocca un terreno visibile di Gaia');return}
@@ -670,7 +712,7 @@ document.addEventListener('fullscreenchange',()=>{
 for(const button of document.querySelectorAll('[data-action]')){
  button.onclick=()=>{
   const action=button.dataset.action;
-  if(action==='new-game'){closeMod();showNewGame();return}
+  if(action==='new-game'){cancelFounding(true);closeMod();showNewGame();return}
   if(action==='fullscreen'){toggleFullscreen();return}
   if(action==='zoom-in'){zoom(.77);return}
   if(action==='zoom-out'){zoom(1.30);return}
@@ -679,9 +721,10 @@ for(const button of document.querySelectorAll('[data-action]')){
    manualPause=!manualPause;closeMod();
    flash(manualPause?'Partita in pausa':'Partita ripresa');return;
   }
-  if(action==='found'){closeMod();foundVillage();return}
+  if(action==='found'){closeMod();beginFounding();return}
   if(VILLAGE_COSTS[action]!==undefined){
    if(!cityBuilder){flash('Prima fonda un villaggio');return}
+   cancelFounding(true);
    activeBuild=action;closeMod();
    flash(action==='expansion'?'Tocca un lotto confinante 16×16':
     action==='lumber'?'Tocca una foresta':action==='mine'?'Tocca una roccia':
