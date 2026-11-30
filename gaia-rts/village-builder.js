@@ -165,9 +165,9 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   // footprint, occupancy, costs and terrain collision remain unchanged.
   // Sprites are always camera-facing, matching Gaia's tactical view.
   const houseSprite=(type==='house'&&houseTextures)?
-   makeHouseSprite(THREE,houseTextures[currentHouseStyle],ww*1.42,ww*1.47):null;
+   makeHouseSprite(THREE,houseTextures[currentHouseStyle],ww*.88,ww*.95):null;
   if(houseSprite){
-   houseSprite.position.y=.01;
+   houseSprite.position.y=.008;
    home.add(houseSprite);
   }else{
    const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.17;
