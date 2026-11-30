@@ -19,7 +19,7 @@ class Geo{
  setIndex(indices){this.indices=indices;return this}
  computeVertexNormals(){this.normals=true}
 }
-class Mat{dispose(){}}
+class Mat{constructor(options={}){Object.assign(this,options)}dispose(){}}
 class Mesh extends Obj{constructor(geometry,material){super();this.geometry=geometry;this.material=material}}
 class LineLoop extends Mesh{}
 class LineSegments extends Mesh{}
