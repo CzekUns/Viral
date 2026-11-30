@@ -1,5 +1,7 @@
 /* Three temporary FFIX-inspired houses from the high-angle user-approved image.
  * One 216x72 WebP atlas with alpha, 72x72px per city.
+ * Keep sprite display small enough for 1:1-ish source resolution, and use
+ * nearest magnification to avoid the blurry bilinear upscale on phones.
  * Billboard sprites are for visual review; no new 3D buildings or game rules.
  */
 import {HOUSE_ATLAS_URI} from './house-atlas-preview.js';
@@ -16,17 +18,17 @@ export async function loadHouseAtlas(THREE){
   tex.repeat.set(1/3,1);
   tex.offset.set(index/3,0);
   tex.colorSpace=THREE.SRGBColorSpace;
-  tex.magFilter=THREE.LinearFilter;
+  tex.magFilter=THREE.NearestFilter||THREE.LinearFilter;
   tex.minFilter=THREE.LinearFilter;
   tex.needsUpdate=true;
   textures[style]=tex;
  });
  return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose()}};
 }
-export function makeHouseSprite(THREE,texture,width=.46,height=.46){
+export function makeHouseSprite(THREE,texture,width=.28,height=.30){
  if(!texture)return null;
  const material=new THREE.SpriteMaterial({
-  map:texture,transparent:true,alphaTest:.08,depthWrite:false,
+  map:texture,transparent:true,alphaTest:.10,depthWrite:false,
   color:0xffffff,fog:true
  });
  const sprite=new THREE.Sprite(material);
