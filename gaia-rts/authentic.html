@@ -486,7 +486,11 @@ function foundVillage(){
   getGround:onGround,terrainAt,name:'Villaggio di '+chosenHero.name});
  if(!result.ok)return flash('Terreno non edificabile: '+result.reason);
  cityBuilder=result;
- gold=Math.max(0,gold-0);updateHUD();
+ // Keep the new village in camera view by placing the founder on its actual
+ // surveyed flat tile instead of snapping the camera back to a distant NPC.
+ const landing=result.floorAt(position.x,position.z);
+ if(landing){hero.p.copy(landing);hero.g.position.copy(landing)}
+ updateHUD();
  view.target.copy(result.center);view.span=2.9;setCamera();
  flash('Villaggio 16×16 fondato! Nessun edificio iniziale. Espandilo dal MOD.');
 }
