@@ -12,30 +12,50 @@ class Obj{
  remove(x){this.children=this.children.filter(y=>y!==x)}
  traverse(cb){cb(this);for(const c of this.children)c.traverse?.(cb)}
 }
-class Geo{dispose(){}setFromPoints(p){this.points=p;return this}}
+class Geo{
+ dispose(){}
+ setFromPoints(p){this.points=p;return this}
+ setAttribute(name,value){this[name]=value;return this}
+ setIndex(indices){this.indices=indices;return this}
+ computeVertexNormals(){this.normals=true}
+}
 class Mat{dispose(){}}
 class Mesh extends Obj{constructor(geometry,material){super();this.geometry=geometry;this.material=material}}
 class LineLoop extends Mesh{}
+class LineSegments extends Mesh{}
+class Attr{constructor(array,size){this.array=array;this.itemSize=size}}
 class GridHelper extends Obj{constructor(){super();this.material={}}}
-const THREE={Group:Obj,Mesh,GridHelper,Vector3:V3,LineLoop,BufferGeometry:Geo,
- LineBasicMaterial:Mat,MeshStandardMaterial:Mat,PlaneGeometry:Geo,
- BoxGeometry:Geo,ConeGeometry:Geo,DoubleSide:2};
+const THREE={Group:Obj,Mesh,GridHelper,Vector3:V3,LineLoop,LineSegments,BufferGeometry:Geo,
+ Float32BufferAttribute:Attr,LineBasicMaterial:Mat,MeshStandardMaterial:Mat,
+ PlaneGeometry:Geo,BoxGeometry:Geo,ConeGeometry:Geo,DoubleSide:2};
 const floor=(x,z)=>new V3(x,0,z);
 const grass=()=>({kind:'pianura',buildable:true,reason:''});
-test('founding checks the entire 16x16 footprint, not only the centre',()=>{
+test('founding validates all 256 tiles and masks protected mountain and water',()=>{
  const center={x:0,z:0};
  assert.equal(VILLAGE_TILES,16);
- assert.equal(validateVillageSite(center,floor,grass).ok,true);
+ const empty=validateVillageSite(center,floor,grass);
+ assert.equal(empty.ok,true);
+ assert.equal(empty.validCount,256);
  const mountain=(x,z)=>x>.3?{buildable:false,kind:'montagna',reason:'Pendio ripido'}:grass();
- assert.equal(validateVillageSite(center,floor,mountain).ok,false);
+ const partial=validateVillageSite(center,floor,mountain);
+ assert.equal(partial.ok,true,'safe side of the terrain remains available');
+ assert.ok(partial.validCount<256&&partial.validCount>9);
+ assert.equal(partial.mask[15*16+15],0);
  const water=(x,z)=>x>.3?{buildable:false,kind:'mare',reason:'Mare'}:grass();
- assert.equal(validateVillageSite(center,floor,water).ok,false);
+ assert.ok(validateVillageSite(center,floor,water).validCount<256);
+ assert.equal(validateVillageSite(center,floor,()=>({buildable:false})).ok,false);
 });
-test('a mountain in the relief under a village forbids a floating plateau',()=>{
+test('high relief is draped rather than flattened, and buildings cannot bridge a cliff',()=>{
  const hill=(x,z)=>new V3(x,x>.1?1.2:0,z);
  const valid=validateVillageSite({x:0,z:0},hill,grass);
- assert.equal(valid.ok,false);
- assert.match(valid.reason,/irregolare/);
+ assert.equal(valid.ok,true);
+ assert.ok(Math.max(...valid.heights)-Math.min(...valid.heights)>1);
+ const scene=new Obj();
+ const city=createGaiaVillage({THREE,scene,center:{x:0,z:0},getGround:hill,terrainAt:grass});
+ assert.equal(city.ok,true);
+ assert.equal(city.click('house',{x:.07,z:0}).ok,false,'house cannot straddle a mountain step');
+ assert.ok(city.group.children[0].geometry.position.array.length>0);
+ city.dispose();
 });
 test('starting village has zero built houses, zero resources and only 256 tiles',()=>{
  const scene=new Obj(),city=createGaiaVillage({THREE,scene,center:{x:0,z:0},
@@ -71,5 +91,18 @@ test('segheries only on forest and mines only on rocky locations',()=>{
  assert.equal(city.click('mine',{x:-4,z:0}).ok,true);
  assert.equal(city.click('mine',{x:4,z:0}).ok,false);
  assert.equal(city.resources.length,2);
+ city.dispose();
+});
+
+test('protected mountain squares never render tiles and reject houses',()=>{
+ const terrain=(x,z)=>x>.3?{kind:'montagna',buildable:false,reason:'Montagna'}:grass();
+ const scene=new Obj();
+ const city=createGaiaVillage({THREE,scene,center:{x:0,z:0},getGround:floor,terrainAt:terrain});
+ assert.equal(city.ok,true);
+ assert.ok(city.buildableTileCount<city.tileCount);
+ assert.equal(city.click('house',{x:.7,z:0}).ok,false);
+ const shadedTiles=city.group.children.find(o=>o.geometry?.indices);
+ assert.equal(shadedTiles.geometry.indices.length/6,city.buildableTileCount,
+  'one quad only for each safe tile, no mountain overlay');
  city.dispose();
 });
