@@ -71,6 +71,24 @@ test('new game chooses the hero before any player village or prefabricated city'
  assert.match(html,/function showNewGame\(\)/);
  assert.match(html,/function startHeroGame\(/);
  assert.match(html,/createGaiaVillage/);
- assert.match(html,/function foundVillage\(\)/);
+ assert.match(html,/function beginFounding\(\)/);
+ assert.match(html,/function previewFoundingAt\(p\)/);
+ assert.match(html,/function confirmFounding\(\)/);
+ assert.match(html,/function cancelFounding\(silent=false\)/);
+ assert.match(html,/id="founding-tools" hidden/);
+ assert.match(html,/id="confirm-foundation" disabled/);
+ assert.match(html,/id="cancel-foundation"/);
+ assert.doesNotMatch(html,/function findVillageNearPlayer\(\)/);
+ assert.doesNotMatch(html,/hero\.p\.copy\(landing\)/);
  assert.doesNotMatch(html,/function setupUnits\(\)/);
+});
+
+test('founding is a deliberate visible preview, with cancel and confirm before ownership',()=>{
+ assert.match(html,/if\(activeBuild==='found'\)\s*\{/);
+ assert.match(html,/previewFoundingAt\(p\)/);
+ assert.match(html,/pendingVillage=result/);
+ assert.match(html,/cityBuilder=pendingVillage;pendingVillage=null/);
+ assert.match(html,/cityBuilder\.setPreview\(false\)/);
+ assert.match(html,/if\(pendingVillage\)\{pendingVillage\.dispose\(\);pendingVillage=null\}/);
+ assert.match(html,/Math\.hypot\(p\.x-hero\.p\.x,p\.z-hero\.p\.z\)>6\.5/);
 });
