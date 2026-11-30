@@ -180,8 +180,8 @@ import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
 import {installWorldGrid} from './world-grid.js?v=subtle-grid-v1';
-import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-art-v1';
-import {HOUSE_STYLES,HOUSE_LABELS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=house-art-v1';
+import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-art-v2-crisp';
+import {HOUSE_STYLES,HOUSE_LABELS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=house-art-v2-crisp';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
@@ -195,7 +195,7 @@ const sun=new THREE.DirectionalLight('#ffebc4',2.5);sun.position.set(-280,550,16
 const camera=new THREE.OrthographicCamera(-200,200,120,-120,.1,9500);
 // Tactical ground-level camera: 10x closer than the previous 105-unit opening view.
 const MAP_WORLD_SIZE=1100,START_ZOOM=3.45,MIN_ZOOM=.36,MAX_ZOOM=70;
-const UNIT_WORLD_HEIGHT=.065; // A further 1/10, matching miniature tile scale.
+const UNIT_WORLD_HEIGHT=.083; // +28% for legibility beside the compact 2D houses.
 let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:.6,pitch:1.19};
 const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
@@ -829,11 +829,11 @@ async function showHouseComparison(){
  if(!atlas||!hero){flash('Le immagini delle case non sono disponibili');return}
  const base=hero.p.clone(),group=new THREE.Group();
  group.name='Confronto 2D: Alexandria, Lindblum, Burmecia';
- const positions=[[-.65,.55],[0,.55],[.65,.55]];
+ const positions=[[-.47,.48],[0,.48],[.47,.48]];
  HOUSE_STYLES.forEach((style,index)=>{
   const [dx,dz]=positions[index],x=base.x+dx,z=base.z+dz;
   const ground=onGround(x,z);
-  const sprite=makeHouseSprite(THREE,atlas.textures[style],.50,.50);
+  const sprite=makeHouseSprite(THREE,atlas.textures[style],.29,.31);
   sprite.position.set(x,(ground?.y??base.y)+.035,z);
   // Demo must remain visible even if the GLB surface falls slightly in
   // front of its base; only actual built houses use normal depth testing.
@@ -844,7 +844,7 @@ async function showHouseComparison(){
  demoHouseGroup=group;scene.add(group);
  cameraFollowsHero=false;
  view.target.set(base.x,base.y+.2,base.z+.55);
- view.span=1.8;setCamera();
+ view.span=1.55;setCamera();
  updateHUD();
  flash('Confronto: Alexandria · Lindblum · Burmecia (sinistra → destra)');
 }
