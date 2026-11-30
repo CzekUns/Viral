@@ -4,13 +4,16 @@
 
 Il gioco non parte più con una città già edificata né con una squadra in guerra. Scegli fra gli **otto eroi originali** di FFIX (Gidan/Zidane, Vivi, Steiner, Freya, Garnet, Eiko, Quina, Amarant), nasci vicino a una zona collegata al personaggio e puoi fondare **un tuo villaggio vuoto 16×16** su una pianura verificata. Ogni nuovo quartiere richiede espansioni adiacenti 16×16. I 64×64 tile precedenti rimangono un obiettivo di sviluppo, **non** una piattaforma iniziale sopra le montagne.
 
-## Controlli GAM, ripresi dalle reference di CzekUns/verbooze
+## Controlli Seven Kingdoms (CzekUns/Rtsmobile)
 
-- **Levetta analogica** in basso a sinistra (stile GAM), con movimento continuo del personaggio rispetto alla visuale, collisione col terreno autentico e telecamera che segue l'eroe. Su PC anche WASD/frecce.
-- **MOD** in alto a sinistra. Toccalo per mostrare tutte le opzioni secondarie in un solo menu scrollabile: fonda villaggio, casa, magazzino, caserma, espansione 16×16, segheria/miniera, centra eroe, zoom, fullscreen, pausa, nuova partita. Quando il menu è aperto, la simulazione è sospesa.
-- **Nuova partita** riapre la selezione dell'eroe e ricomincia con risorse iniziali e nessun edificio; le precedenti costruzioni del prototipo vengono scartate.
-- **Nessuna vecchia barra di cinque azioni, barra laterale e pannello costruzioni** nella visuale di gioco. I modelli FFIX GLB continuano a caricarsi automaticamente, senza più il pannello iniziale di importazione.
-- **Modalità orizzontale su smartphone**, con blocco visivo della verticale; testo non selezionabile; fullscreen sotto MOD.
+Il riferimento è **Seven Kingdoms HTML Edition**, non GAM. Il layout è basato sui veri controlli `#mobileRtsPad`, `#touchControlsToggle`, `#touchJoystick`, `#touchJoyThumb` e `#touchModifier` della repository `CzekUns/Rtsmobile`. L'adattatore per Gaia è `seven-touch-controls.js`.
+
+- **COMANDI** è il pulsante in basso a sinistra (bordo classico beige): espande o richiude levetta MAPPA e tasto MOD.
+- **MAPPA** sposta la telecamera sul terreno, come in Seven Kingdoms; il motore non riposiziona automaticamente la visuale sull'eroe dopo una panoramica manuale. Il pulsante **Centra eroe** ripristina l'inseguimento.
+- **MOD** è un pulsante da **tenere premuto**, non apre il menu. **MOD + levetta** muove l'eroe sulla superficie reale, mentre **MOD + tocco sul terreno** impartisce un ordine di movimento. MOD + tocco durante una costruzione annulla il posizionamento.
+- **☰** in alto a destra apre il menu con fondazione villaggio, case, magazzini, caserme, espansioni 16×16, risorse, zoom, centro eroe, fullscreen, pausa e **Nuova partita**. Le opzioni non coprono la visuale quando il menu è chiuso.
+- La levetta e MOD tornano alla posizione neutra quando chiudi COMANDI, perdi il focus o interrompi il gesto. La scelta dell'eroe e il villaggio vuoto restano invariati.
+- Su PC i comandi touch sono nascosti e restano WASD/frecce, trascinamento della mappa, zoom e menu ☰. Smartphone **solo orizzontale**, senza selezione accidentale del testo.
 
 ## Geografia e asset originali
 
