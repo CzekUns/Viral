@@ -25,19 +25,21 @@ In `village-builder.js`, ogni tile segue ora **quattro altezze reali agli angoli
 
 Sono previsti test automatici per anteprima, conferma, annullamento, isole di terreno non collegate e montagne. Questa è una correzione del motore/UX: richiede ancora un collaudo touch e grafico sul browser dello smartphone reale.
 
-## Hotfix fondazione: zone originali verificate
+## Correzione verificata sull'originale FF9 — RAW glTF UV
 
-La fondazione spesso non riusciva perché gli **anchor provvisori** dei segnalini città cadevano su montagne dell'originale Gaia: i personaggi comparivano vicino a terreni non idonei e i 16×16 non avevano un nucleo edificabile continuo.
+**Errore precedente individuato:** la prima mappatura era stata fatta con `trimesh.visual.uv`. Il caricatore trimesh **inverte la coordinata V della texture** rispetto alla `TEXCOORD_0` del GLB originale. I precedenti punti contrassegnati come pianeggianti erano **foreste** nel motore WebGL. In particolare le coordinate `(-992.99,-852.50)`, `(-1201.51,-948.49)` e `(-1022.61,-670.34)` **non sono edificabili** e non devono mai essere riproposte.
 
-Sono stati esaminati i triangoli, la texture e le altimetrie del **file originale** `FF9_Overworld_Original.glb` incluso nello ZIP starter (SHA-256 verificato identico al GLB di sviluppo). I punti di **partenza edificabili** — non i centri canonici delle città — sono ora:
+La nuova analisi usa direttamente i valori di `TEXCOORD_0` nel GLB originale, la texture PNG interna, tutti gli angoli dei tile e gli stessi criteri di pendenza del gioco. Le coordinate qui sotto sono riferimenti **locali tattici** della mappa, non i centri canonici delle città di FFIX:
 
-- **Lindblum:** X/Z originali `-992.99/-852.50`, prova 16×16 con 252 celle valide;
-- **Alexandria:** X/Z originali `-1201.51/-948.49`, prova 16×16 con 179 celle valide;
-- **Burmecia:** X/Z originali `-1022.61/-670.34`, prova 16×16 con 256 celle valide.
+| Regione | Punto principale X/Z raw | Tile edificabili su 256 | Alternativa |
+|---|---|---:|---|
+| Lindblum | `-963.18 / -797.21` | **160** | `-926.97 / -806.97` (245) |
+| Alexandria | `-1175.35 / -974.65` | **208** | `-1285 / -940` (169) |
+| Burmecia | `-1020.48 / -627.88` | **244** | `-986.97 / -728.03` (256) |
 
-`game-setup.js` li espone come `SURVEYED_FOUNDING_SITES`. Quando scegli l'eroe, il gioco preferisce il terreno effettivamente idoneo accanto al segnalino della zona, anziché un punto qualsiasi. Dal menu ☰ scegli **Scegli terreno villaggio**: il gioco predispone automaticamente un'anteprima vicino all'eroe e il pulsante **✓ Fonda** consente di confermare immediatamente. In caso di spostamento puoi usare **⌖ Terreno** per trovare un altro punto; la fondazione resta una tua scelta, non genera edifici e non teletrasporta l'eroe.
+Il codice `game-setup.js` definisce punto primario e alternativa per ogni regione. Alla selezione dell'eroe, `authentic.html` verifica **l'intero lotto 16×16** del punto prima di posizionare il personaggio; se il primo fallisce, tenta l'alternativa. Non accetta più come partenza un singolo pixel verde su cui non si possa fondare un villaggio. Il menu ☰ → Scegli terreno villaggio dovrebbe offrire subito un'anteprima confermabile con **✓ Fonda**.
 
-Il controllo del livello del mare esclude anche le porzioni di fondale che l'originale GLB memorizza nel materiale `Terrain`. Test di codice e verifica dei dati originali non sostituiscono ancora una prova visiva su Android.
+**Regressione da modello autentico:** `python3 gaia-rts/tests/verify-original-foundation.py` legge lo ZIP originale dal repository, estrae con la sola libreria standard Python la texture PNG e le UV raw, controlla sei siti buoni e respinge esplicitamente i tre precedenti. La pipeline GitHub Actions include questo test: non basta più che le coordinate siano valide come numeri. Resta da collaudare il rendering e il tocco su uno smartphone reale.
 
 ## Geografia e asset originali
 
