@@ -1,10 +1,9 @@
-/* Three temporary FFIX-inspired houses from the high-angle user-approved image.
- * One 216x72 WebP atlas with alpha, 72x72px per city.
- * Keep sprite display small enough for 1:1-ish source resolution, and use
- * nearest magnification to avoid the blurry bilinear upscale on phones.
- * Billboard sprites are for visual review; no new 3D buildings or game rules.
+/* Gaia RTS: three redrawn high-angle FFIX-inspired city houses.
+ * One 768x256 transparent WebP atlas, 256x256 pixels per city (previously 72).
+ * Only the visual sprite changes: gameplay tiles and village footprints remain
+ * unchanged. Smooth minification is preferable at small tactical zoom.
  */
-import {HOUSE_ATLAS_URI} from './house-atlas-preview.js';
+import {HOUSE_ATLAS_URI} from './house-atlas-preview.js?v=houses-highangle-256-20261130';
 export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia']);
 export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia'});
 export const DEFAULT_HOUSE_STYLE='alexandria';
@@ -18,7 +17,7 @@ export async function loadHouseAtlas(THREE){
   tex.repeat.set(1/3,1);
   tex.offset.set(index/3,0);
   tex.colorSpace=THREE.SRGBColorSpace;
-  tex.magFilter=THREE.NearestFilter||THREE.LinearFilter;
+  tex.magFilter=THREE.LinearFilter;
   tex.minFilter=THREE.LinearFilter;
   tex.needsUpdate=true;
   textures[style]=tex;
