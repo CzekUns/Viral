@@ -1,3 +1,18 @@
+## Griglia estetica globale: stessa griglia dei villaggi (30 novembre 2026)
+
+La mappa originale FF9 conserva mesh e texture. **Un unico shader sui materiali del terreno** disegna bordi molto sottili, beige, con **massimo 14,5% di intensità** e dissolve le linee allontanando la telecamera (visibili soprattutto sotto circa 5 unità di zoom). Non vengono creati milioni di tile o nuovi oggetti 3D.
+
+Il passo è **esattamente `CITY_TILE = 0.12`**, identico ai tile edificabili, e l'origine della griglia è fissata nel mondo a **(0,0)**. I villaggi e le espansioni vengono ora *allineati* a questa griglia condivisa; le loro linee devono coincidere con il reticolo estetico, anche quando si cambia il punto di fondazione.
+
+- `world-grid.js` contiene l'origine, lo snap, i convertitori mondo↔tile e la patch materiale GLSL basata sulle coordinate 3D del mondo (non sugli UV della vecchia texture).
+- `authentic.html` applica il materiale alle superfici originali Terrain, Beach e Sea, aggiorna l'opacità con lo zoom e smonta la patch se ricarica il GLB.
+- `village-builder.js` importa e usa `snapVillageOrigin` e `villageCellWorld` per non introdurre griglie con origini arbitrarie.
+- `tests/world-grid.test.mjs` verifica allineamento condiviso, zoom fade, ripristino materiali e nessun oggetto per tile.
+
+Nota: è una **griglia di bordi**, non un filtro di upscaling. Migliora il ritmo visivo del terreno a zoom ravvicinato, ma non aumenta la risoluzione delle texture originali. La leggibilità effettiva delle linee va collaudata sullo schermo dello smartphone.
+
+---
+
 # Gaia RTS · Nuova partita, eroi e villaggi liberi — 30 novembre 2026
 
 **[Avvia la nuova versione](https://czekuns.github.io/Viral/gaia-rts/authentic.html)**
