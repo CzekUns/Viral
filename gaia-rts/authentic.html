@@ -124,7 +124,7 @@ let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:.6,pitch:1.19};
 const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
 let cityBuilder=null,activeBuild=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
-let joystick={x:0,y:0},neutralModels=new Map(),startingGame=false;
+let joystick={x:0,y:0},neutralModels=new Map(),startingGame=false,manualPause=false;
 let mapInfo={originalCenter:new THREE.Vector3(),scale:1},surfaceCells=new Map(),surfaceTris=[],surfaceBounds=null;const surfaceStep=10;
 const surfaceTexturePixels=new WeakMap();
 let pointerId=null,pointers=new Map(),started=null,moved=false,pinchDist=0,noticeUntil=0,last=performance.now(),unitID=0;
@@ -422,7 +422,7 @@ async function startHeroGame(id){
   if(!actor)throw Error('Impossibile creare il personaggio 3D');
   hero=actor;chosenHero=choice;hero.role='hero';
   selected=new Set([hero.id]);hero.selring.visible=false;
-  gold=180;ready=true;gameStarted=true;paused=false;
+  gold=180;ready=true;gameStarted=true;paused=false;manualPause=false;
   try{
    localStorage.removeItem('gaia-rts-city-lindblum-v1');
    localStorage.removeItem('gaia-rts-village-v1');
@@ -504,7 +504,7 @@ function updateHUD(){
   if(['house','warehouse','barracks','expansion','lumber','mine'].includes(action))
    button.disabled=!gameStarted||!cityBuilder;
   if(action==='found')button.disabled=!gameStarted||!!cityBuilder;
-  if(action==='pause')button.textContent=paused?'▶ Riprendi':'Ⅱ Pausa';
+  if(action==='pause')button.textContent=manualPause?'▶ Riprendi':'Ⅱ Pausa';
   button.classList.toggle('active',activeBuild===action);
  }
 }function toMouse(x,y){mouse.x=(x/innerWidth)*2-1;mouse.y=-(y/innerHeight)*2+1;ray.setFromCamera(mouse,camera)}
@@ -579,7 +579,7 @@ function openMod(){
 }
 function closeMod(){
  $('menu').hidden=true;$('mod-toggle').setAttribute('aria-expanded','false');
- paused=!gameStarted||!$('new-game').hidden;
+ paused=!gameStarted||!$('new-game').hidden||manualPause;
 }
 $('mod-toggle').onclick=()=>{$('menu').hidden?openMod():closeMod()};
 $('menu-close').onclick=closeMod;
@@ -604,7 +604,10 @@ for(const button of document.querySelectorAll('[data-action]')){
   if(action==='zoom-in'){zoom(.77);return}
   if(action==='zoom-out'){zoom(1.30);return}
   if(action==='focus'){focusSquad();closeMod();return}
-  if(action==='pause'){paused=false;closeMod();flash('Partita ripresa');return}
+  if(action==='pause'){
+   manualPause=!manualPause;closeMod();
+   flash(manualPause?'Partita in pausa':'Partita ripresa');return;
+  }
   if(action==='found'){closeMod();foundVillage();return}
   if(VILLAGE_COSTS[action]!==undefined){
    if(!cityBuilder){flash('Prima fonda un villaggio');return}
