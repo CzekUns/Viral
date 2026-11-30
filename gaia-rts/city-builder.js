@@ -40,9 +40,18 @@ export const cellFromWorld=(x,z,origin,tile=CITY_TILE)=>({
  z:Math.floor((z-origin.z)/tile)
 });
 export function createGaiaCityBuilder({THREE,scene,center,getGround,terrainAt=null,onChange=()=>{},saveKey='gaia-rts-city-lindblum-v1'}){
- const classify=terrainAt||((x,z)=>getGround(x,z)?
+ const classifyRaw=terrainAt||((x,z)=>getGround(x,z)?
   {kind:'pianura',buildable:true,reason:''}:
   {kind:'mare',buildable:false,reason:'Mare non edificabile'});
+ // Terrain source is immutable: cache each original 0.12-unit cell rather
+ // than re-running texture interpolation for every expansion preview.
+ const zoningCache=new Map();
+ function classify(x,z){
+  const tx=Math.floor((x-origin.x)/CITY_TILE),tz=Math.floor((z-origin.z)/CITY_TILE);
+  const id=key(tx,tz);
+  if(!zoningCache.has(id))zoningCache.set(id,classifyRaw(x,z));
+  return zoningCache.get(id);
+ }
 
  const base={x:0,z:0,w:BASE_TILES,h:BASE_TILES};
  const half=BASE_TILES*CITY_TILE*.5;
@@ -81,7 +90,8 @@ export function createGaiaCityBuilder({THREE,scene,center,getGround,terrainAt=nu
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
   mesh.position.set(x,y,z);mesh.castShadow=false;mesh.receiveShadow=true;parent.add(mesh);return mesh;
  };
- const place=(g,x,z,y)=>{g.position.set(x,y,z);group.add(g);return g};
+ // Arguments are in world X/Y/Z order, matching all call sites.
+ const place=(g,x,y,z)=>{g.position.set(x,y,z);group.add(g);return g};
  function worldPoint(cx,cz){
   return {x:origin.x+(cx+.5)*CITY_TILE,z:origin.z+(cz+.5)*CITY_TILE};
  }
