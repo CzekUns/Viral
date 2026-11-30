@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES,HOUSE_ATLAS_TILE_PIXELS} from '../house-atlas-preview.js';
-import {HOUSE_STYLES,BURMECIA_VARIANTS,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
+import {HOUSE_STYLES,BURMECIA_VARIANTS,HOUSE_FOOTPRINT,houseSpriteWidth,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
 
 test('three approved houses are embedded as genuine transparent WebP, not placeholders',()=>{
  assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia']);
@@ -84,10 +84,12 @@ test('house visuals are compact and characters remain readable on phone',()=>{
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  const builder=readFileSync(new URL('../village-builder.js',import.meta.url),'utf8');
  assert.match(html,/UNIT_WORLD_HEIGHT=\.083/);
- assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[styles\[index\]\],CITY_TILE\*Math\.SQRT2\*\.96\)/);
- assert.match(builder,/house:\{w:1,h:1\}/);
- assert.match(builder,/CITY_TILE\*Math\.SQRT2\*\.96/);
- assert.match(html,/view\.span=1\.35;setCamera\(\)/);
+ assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[styles\[index\]\],houseSpriteWidth\(CITY_TILE,n\)\)/);
+ assert.match(builder,/house:\{w:HOUSE_FOOTPRINT,h:HOUSE_FOOTPRINT\}/);
+ assert.equal(HOUSE_FOOTPRINT,2);
+ assert.equal(houseSpriteWidth(.12),.24*Math.SQRT2*.96);
+ assert.match(builder,/houseSpriteWidth\(CITY_TILE,w\)/);
+ assert.match(html,/view\.span=2\.1;setCamera\(\)/);
 });
 
 test('Burmecia atlas contains twelve actual 256×320 sprites with alpha',()=>{
@@ -95,4 +97,15 @@ test('Burmecia atlas contains twelve actual 256×320 sprites with alpha',()=>{
  assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
  assert.equal(b.readUInt32LE(4)+8,b.length);assert.ok((b[20]&16)!==0);
  assert.equal(b.readUIntLE(24,3)+1,1024);assert.equal(b.readUIntLE(27,3)+1,960);
+});
+
+test('sprite foundation is not cut by flat terrain: adjust only view-space depth',()=>{
+ class Material{constructor(p){Object.assign(this,p)}}
+ class Sprite{constructor(material){this.material=material;this.userData={};this.center={set(){}};this.scale={set(){}}}}
+ const s=makeHouseSprite({SpriteMaterial:Material,Sprite},{id:'test'});
+ const shader={vertexShader:'mvPosition.xy += rotatedPosition;\n gl_Position = projectionMatrix * mvPosition;'};
+ s.material.onBeforeCompile(shader);
+ assert.match(shader.vertexShader,/mvPosition\.z \+= max\(0\.0, -rotatedPosition\.y\)/);
+ assert.ok(shader.vertexShader.includes('mvPosition.xy += rotatedPosition;'));
+ assert.notEqual(s.material.depthTest,false);
 });

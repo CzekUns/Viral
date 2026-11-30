@@ -78,7 +78,8 @@ test('building and expansion are paid actions in adjacent plots, never automatic
  assert.equal(city.click('house',{x:0,z:0}).ok,true);
  assert.equal(city.buildings.length,1);
  assert.equal(city.click('house',{x:0,z:0}).ok,false,'no overlap');
- assert.equal(city.click('house',{x:.13,z:0}).ok,true,'adjacent tile can hold its own house');
+ assert.equal(city.click('house',{x:.13,z:0}).ok,false,'one cell apart still overlaps a 2×2 footprint');
+ assert.equal(city.click('house',{x:.25,z:0}).ok,true,'two cells apart fits a second house');
  assert.equal(city.click('expansion',{x:1.05,z:0}).ok,true);
  assert.equal(city.tileCount,512);
  assert.equal(city.click('expansion',{x:1.05,z:0}).ok,false,'no duplicate');

@@ -29,4 +29,6 @@ test('actual Gaia preview snaps sprites to real ground cell centres',()=>{
  assert.match(code,/village\.worldPoint\(/);assert.match(code,/onGround\(wx,wz\)/);
  assert.match(code,/sprite\.position\.set\(point\.x,point\.y\+\.001,point\.z\)/);
  assert.match(code,/BURMECIA_VARIANTS/);
+ assert.match(code,/canPlaceBuilding\('house',tx,tz\)/);
+ assert.match(code,/worldPoint\(tx\+\(n-1\)\/2,tz\+\(n-1\)\/2\)/);
 });

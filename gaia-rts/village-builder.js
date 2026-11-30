@@ -5,14 +5,14 @@
 import {evaluateBuildingFootprint} from './terrain-zoning.js';
 import {canExpandCity,cityContains,cellFromWorld,CITY_TILE} from './city-builder.js';
 import {snapVillageOrigin,villageCellWorld} from './world-grid.js?v=checker-grid-v3';
-import {makeHouseSprite,safeHouseStyle,houseVariant,applyHouseTexture} from './house-sprites.js?v=burmecia-12-v4';
+import {makeHouseSprite,safeHouseStyle,houseVariant,applyHouseTexture,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
 
 export const VILLAGE_TILES=16;
 export const VILLAGE_COSTS=Object.freeze({
  house:20,warehouse:40,barracks:100,expansion:120,lumber:80,mine:80
 });
 export const VILLAGE_FOOTPRINTS=Object.freeze({
- house:{w:1,h:1},warehouse:{w:5,h:4},barracks:{w:6,h:5}
+ house:{w:HOUSE_FOOTPRINT,h:HOUSE_FOOTPRINT},warehouse:{w:5,h:4},barracks:{w:6,h:5}
 });
 const key=(x,z)=>x+':'+z;
 const sampleCoords=(n,size=16)=>{
@@ -150,18 +150,17 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   }
   const buildingY=Math.max(...foundationHeights);
   const home=new THREE.Group(),ww=w*CITY_TILE*.86,dd=h*CITY_TILE*.86;
-  // The graphic is only a replacement for the HOUSE visual. Building
-  // footprint, occupancy, costs and terrain collision remain unchanged.
-  // Sprites are always camera-facing, matching Gaia's tactical view.
+  // The sprite and its occupied footprint share the same 2×2 foundation.
+  // Billboard depth is corrected in house-sprites.js without changing projection.
   const variantIndex=buildings.filter(b=>b.type==='house').length;
   const variant=houseVariant(currentHouseStyle,variantIndex,houseTextures);
   const houseSprite=(type==='house'&&houseTextures)?
-   makeHouseSprite(THREE,houseTextures[variant],CITY_TILE*Math.SQRT2*.96):null;
+   makeHouseSprite(THREE,houseTextures[variant],houseSpriteWidth(CITY_TILE,w)):null;
   if(houseSprite){
    houseSprite.position.y=0;
    home.add(houseSprite);
   }else{
-   const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.075;
+   const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.15;
    const body=new THREE.Mesh(new THREE.BoxGeometry(ww,bodyHeight,dd),
     type==='warehouse'?material.wood:material.wall);
    body.position.y=bodyHeight/2;home.add(body);
@@ -169,7 +168,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
     type==='barracks'?material.military:material.roof);
    roof.rotation.y=Math.PI/4;roof.position.y=bodyHeight*1.23;home.add(roof);
   }
-  home.position.set(wp.x,type==='house'?(getGround(wp.x,wp.z)?.y??buildingY-.03)+.001:buildingY+.007,wp.z);group.add(home);
+  home.position.set(wp.x,houseSprite?(getGround(wp.x,wp.z)?.y??buildingY-.03)+.001:buildingY+.007,wp.z);group.add(home);
   for(let tz=z;tz<z+h;tz++)for(let tx=x;tx<x+w;tx++)occupied.add(key(tx,tz));
   buildings.push({type,x,z,style:type==='house'?currentHouseStyle:null,variant,variantIndex,sprite:houseSprite});
   return {ok:true,message:type==='house'?'Casa costruita':type==='warehouse'?'Magazzino costruito':'Caserma costruita'};
@@ -179,7 +178,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   for(const building of buildings){
    if(building.type!=='house'||!building.sprite||!houseTextures)continue;
    building.variant=houseVariant(currentHouseStyle,building.variantIndex,houseTextures);
-   applyHouseTexture(building.sprite,houseTextures[building.variant]);
+   applyHouseTexture(building.sprite,houseTextures[building.variant],houseSpriteWidth(CITY_TILE,HOUSE_FOOTPRINT));
    building.style=currentHouseStyle;
   }
  }
@@ -237,6 +236,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   material.ext.opacity=on?.20:.36;
  };
  return {ok:true,group,origin,districts,buildings,resources,click,floorAt,worldPoint,dispose,setPreview,setHouseStyle,
+  canPlaceBuilding(type,x,z){const f=VILLAGE_FOOTPRINTS[type];return !!f&&safeBuild(type,x,z,f.w,f.h)},
   get tileCount(){return districts.reduce((n,d)=>n+d.w*d.h,0)},
   get buildableTileCount(){return districts.reduce((n,d)=>n+d.mask.reduce((a,b)=>a+b,0),0)},
   get center(){

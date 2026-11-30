@@ -180,8 +180,8 @@ import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
-import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=burmecia-12-v4';
-import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=one-tile-v3';
+import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-2x2-v5';
+import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
@@ -831,39 +831,47 @@ async function showHouseComparison(){
  }
  const atlas=await ensureHouseAtlas();
  if(!atlas||!hero){flash('Le immagini delle case non sono disponibili');return}
- const group=new THREE.Group();group.name='Confronto 12 edifici Burmecia, 1 tile ciascuno';
+ const group=new THREE.Group();group.name='Confronto 12 edifici Burmecia, 2×2 tile ciascuno';
  const styles=BURMECIA_VARIANTS.filter(key=>atlas.textures[key]);
  if(!styles.length){flash('Atlante Burmecia non disponibile');return}
- // Use actual global cell centres. Prefer owned, level cells; otherwise sample nearby terrain.
+ // Anchor to the centre of each real 2×2 plot, leaving one cell between plots.
  const village=cityBuilder||pendingVillage;
- const cells=[];
+ const cells=[],n=HOUSE_FOOTPRINT,step=n+1;
  if(village){
-  for(const d of village.districts)for(let z=1;z<d.h-1;z+=2)for(let x=1;x<d.w-1;x+=2){
-   if(!d.mask[z*d.w+x])continue;
-   if(village.buildings.some(b=>b.x===d.x+x&&b.z===d.z+z))continue;
-   const p=village.worldPoint(d.x+x,d.z+z),floor=onGround(p.x,p.z);
-   if(floor)cells.push(floor);
+  const used=new Set();
+  for(const d of village.districts)for(let z=0;z<=d.h-n;z+=step)for(let x=0;x<=d.w-n;x+=step){
+   const tx=d.x+x,tz=d.z+z;
+   if(!village.canPlaceBuilding('house',tx,tz))continue;
+   const p=village.worldPoint(tx+(n-1)/2,tz+(n-1)/2),floor=onGround(p.x,p.z);
+   if(floor&&!used.has(tx+':'+tz)){used.add(tx+':'+tz);cells.push(floor)}
   }
   cells.sort((a,b)=>Math.hypot(a.x-hero.p.x,a.z-hero.p.z)-Math.hypot(b.x-hero.p.x,b.z-hero.p.z));
  }else{
   const cx=Math.floor(hero.p.x/CITY_TILE),cz=Math.floor(hero.p.z/CITY_TILE);
-  for(let z=-3;z<=3;z+=2)for(let x=-4;x<=4;x+=2){
-   const wx=(cx+x+.5)*CITY_TILE,wz=(cz+z+.5)*CITY_TILE;
-   const floor=onGround(wx,wz);if(floor&&terrainAt(wx,wz)?.buildable)cells.push(floor);
+  for(let z=-6;z<=6;z+=step)for(let x=-6;x<=6;x+=step){
+   const tx=cx+x,tz=cz+z,levels=[];
+   for(let dz=0;dz<n;dz++)for(let dx=0;dx<n;dx++){
+    const px=(tx+dx+.5)*CITY_TILE,pz=(tz+dz+.5)*CITY_TILE;
+    const p=onGround(px,pz);if(p&&terrainAt(px,pz)?.buildable)levels.push(p.y);
+   }
+   if(levels.length!==n*n||Math.max(...levels)-Math.min(...levels)>.075)continue;
+   const wx=(tx+n/2)*CITY_TILE,wz=(tz+n/2)*CITY_TILE;
+   const floor=onGround(wx,wz);if(floor)cells.push(floor);
   }
+  cells.sort((a,b)=>Math.hypot(a.x-hero.p.x,a.z-hero.p.z)-Math.hypot(b.x-hero.p.x,b.z-hero.p.z));
  }
  const positions=cells.slice(0,styles.length);
  if(!positions.length){flash('Avvicinati a un terreno pianeggiante');return}
  positions.forEach((point,index)=>{
-  const sprite=makeHouseSprite(THREE,atlas.textures[styles[index]],CITY_TILE*Math.SQRT2*.96);
+  const sprite=makeHouseSprite(THREE,atlas.textures[styles[index]],houseSpriteWidth(CITY_TILE,n));
   sprite.position.set(point.x,point.y+.001,point.z);
   sprite.userData.city=styles[index];group.add(sprite);
  });
  const avg=positions.reduce((a,p)=>a.add(p),new THREE.Vector3()).multiplyScalar(1/positions.length);
  cameraFollowsHero=false;view.target.copy(avg);view.target.y+=.04;
- view.span=1.35;setCamera();
+ view.span=2.1;setCamera();
  demoHouseGroup=group;scene.add(group);updateHUD();
- flash(positions.length+' edifici Burmecia · anteprima su celle reali, nessun costo');
+ flash(positions.length+' edifici Burmecia · lotti 2×2 reali, nessun costo');
 }
 for(const button of document.querySelectorAll('[data-house-style]')){
  button.onclick=()=>{

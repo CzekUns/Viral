@@ -8,6 +8,9 @@ export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia']);
 export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia'});
 export const BURMECIA_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'burmecia-'+String(i+1).padStart(2,'0')));
 export const BURMECIA_ATLAS_URL=new URL('./assets/buildings/burmecia-atlas-12.webp',import.meta.url).href;
+// Houses occupy a square 2×2 world-cell footprint. The projected diamond is √2 times its side.
+export const HOUSE_FOOTPRINT=2;
+export const houseSpriteWidth=(tile=.12,cells=HOUSE_FOOTPRINT)=>tile*cells*Math.SQRT2*.96;
 export const DEFAULT_HOUSE_STYLE='alexandria';
 export const safeHouseStyle=style=>HOUSE_STYLES.includes(String(style||'').toLowerCase())?String(style).toLowerCase():DEFAULT_HOUSE_STYLE;
 export function houseVariant(style,index,textures){
@@ -46,19 +49,29 @@ export async function loadHouseAtlas(THREE){
  }catch(error){console.warn('Atlante Burmecia non disponibile, uso la casa originale',error)}
  return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose();variants?.dispose()}};
 }
-export function applyHouseTexture(sprite,texture,width=.12*Math.SQRT2*.96){
+export function applyHouseTexture(sprite,texture,width=houseSpriteWidth()){
  if(!sprite||!texture)return;
  const spec=texture.userData?.oneTile;
  sprite.material.map=texture;sprite.material.needsUpdate=true;
  sprite.center.set(.5,spec?.anchorY??.20);
  sprite.scale.set(width*(spec?.width??1),spec?width*spec.height:width,1);
 }
-export function makeHouseSprite(THREE,texture,width=.12*Math.SQRT2*.96,height=width){
+export function makeHouseSprite(THREE,texture,width=houseSpriteWidth(),height=width){
  if(!texture)return null;
  const material=new THREE.SpriteMaterial({
   map:texture,transparent:true,alphaTest:.10,depthWrite:false,
   color:0xffffff,fog:true
  });
+ // A screen-facing sprite centered on its foundation intersects the 3D terrain
+ // in the lower half of its diamond. Correct only depth, not screen position:
+ // cot(35.264°)=sqrt(2) for the fixed orthographic isometric camera.
+ // Keep depthTest enabled so other 3D objects can still occlude buildings.
+ material.onBeforeCompile=shader=>{
+  const marker='gl_Position = projectionMatrix * mvPosition;';
+  shader.vertexShader=shader.vertexShader.replace(marker,
+   'mvPosition.z += max(0.0, -rotatedPosition.y) * 1.41421356237 + 0.012;\n\t'+marker);
+ };
+ material.customProgramCacheKey=()=> 'gaia-house-iso-depth-v1';
  const sprite=new THREE.Sprite(material);
  const spec=texture.userData?.oneTile;
  sprite.center.set(.5,spec?.anchorY??.20);
