@@ -4,7 +4,8 @@
 <meta name="theme-color" content="#111823">
 <title>Gaia RTS — FF9 Original Asset Mode</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10161e;color:#f5ebd2;font-family:system-ui,Arial,sans-serif;touch-action:none}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10161e;color:#f5ebd2;font-family:system-ui,Arial,sans-serif;touch-action:none;overscroll-behavior:none}
 button,input{font:inherit}button{color:#fff;border:1px solid #c2a87c;border-radius:5px;background:#26384b;padding:11px 8px;min-height:45px;touch-action:manipulation}button:disabled{opacity:.38}
 #viewport{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
 #top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 11px;background:linear-gradient(#111923f5,#111923a8 78%,transparent);pointer-events:none}
@@ -17,14 +18,6 @@ button,input{font:inherit}button{color:#fff;border:1px solid #c2a87c;border-radi
 .actions button{font-weight:700;font-size:11px}
 #notice{position:fixed;top:88px;left:50%;transform:translateX(-50%);z-index:6;background:#222b3ee8;border:1px solid #beab83;border-radius:5px;padding:8px 12px;white-space:nowrap;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
 #notice.visible{opacity:1}
-#asset-panel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(95vw,500px);max-height:78vh;overflow:auto;background:#172333f5;border:2px solid #baa06e;border-radius:10px;box-shadow:0 20px 80px #000b;padding:20px;touch-action:pan-y}
-#asset-panel h2{margin:0 0 8px;font:400 27px Georgia,serif;color:#ead7a5}
-#asset-panel p,#asset-panel li{font:13px/1.5 system-ui;color:#d8dfdf}
-#asset-panel label{display:block;font-size:13px;margin:14px 0 7px;color:#e7c88e;font-weight:700}
-#asset-panel input{font:12px system-ui;width:100%;border:1px dashed #7c8ca0;border-radius:5px;padding:12px;background:#0c1d2a;color:#f1ebdf;touch-action:manipulation}
-#asset-panel .row{display:flex;gap:8px;margin-top:12px}#asset-panel .row button{flex:1;font-size:13px}
-#asset-panel a{color:#e2c486}#asset-info{color:#e8cfa2;font-size:12px;margin:13px 0}
-#asset-panel .small{font-size:11px;opacity:.82}
 #settings{position:fixed;top:80px;right:10px;z-index:2;display:flex;flex-direction:column;gap:6px}
 #settings button{min-width:44px;min-height:44px;background:#26384bea;box-shadow:0 2px 12px #0005}
 #city-dock{position:fixed;z-index:5;left:9px;right:65px;bottom:calc(103px + env(safe-area-inset-bottom));padding:7px 9px 8px;background:#17271fec;border:1px solid #d0b881a8;border-radius:8px;box-shadow:0 3px 20px #000a}
@@ -38,13 +31,31 @@ button,input{font:inherit}button{color:#fff;border:1px solid #c2a87c;border-radi
 @media(max-width:530px){#city-dock{left:4px;right:52px}.city-modes button{padding:5px 8px}}
 #result{display:none;position:fixed;z-index:12;inset:0;align-items:center;justify-content:center;background:#10141cd4}
 #result.show{display:flex}#result>div{padding:24px;background:#29394d;border:2px solid #c1a97e;border-radius:8px;text-align:center}
-@media(max-width:550px){#top h1{font-size:17px}#stats{font-size:10px}.actions button{font-size:10px;padding:8px 3px}#asset-panel{padding:15px}#settings{top:70px}}
+#orientation-warning{display:none}
+#orientation-warning .turn-icon{font-size:48px;line-height:1}
+#orientation-warning strong{font-size:20px;color:#f5dca5}
+#orientation-warning p{max-width:260px;font-size:14px;line-height:1.5;margin:0;text-align:center}
+@media(orientation:portrait) and (pointer:coarse){
+ #orientation-warning{position:fixed;z-index:200;inset:0;background:#101923;display:flex;
+ flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+}
+#retry{min-height:36px;padding:5px 12px;margin:0 auto 4px;font-size:12px}
+#retry[hidden]{display:none}
+@media(max-width:550px){#top h1{font-size:17px}#stats{font-size:10px}.actions button{font-size:10px;padding:8px 3px}#settings{top:70px}}
+@media(max-height:440px) and (orientation:landscape){
+ #settings{top:42px;right:5px;gap:3px}
+ #settings button{min-width:40px;min-height:40px;padding:6px}
+ #top{padding:4px 8px 8px}#top h1{font-size:15px}#stats{font-size:9px}
+ #footer{padding:12px 8px calc(5px + env(safe-area-inset-bottom))}
+ .actions button{min-height:39px;padding:5px 3px}
+ #city-dock{bottom:calc(70px + env(safe-area-inset-bottom))}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="viewport" aria-label="Visuale tridimensionale della mappa"></canvas>
 <div id="top"><h1><small>FINAL FANTASY IX · FAN PROTOTYPE</small>GAIA RTS</h1><div id="stats">Gil <span id="gold">240</span> · Unità <span id="count">0</span><div>Città <span id="towns">1</span>/3</div></div></div>
-<div id="settings"><button id="assetbtn" title="Gestione asset originali" aria-label="Gestione asset">⚙</button><button id="plus" title="Avvicina la mappa" aria-label="Avvicina la mappa">＋</button><button id="minus" title="Allontana la mappa" aria-label="Allontana la mappa">－</button><button id="home" title="Centra la città" aria-label="Centra la città">⌖</button><button id="citybtn" title="Mostra o nascondi i comandi città" aria-label="Gestisci città">🏗</button></div>
+<div id="settings"><button id="plus" title="Avvicina la mappa" aria-label="Avvicina la mappa">＋</button><button id="minus" title="Allontana la mappa" aria-label="Allontana la mappa">－</button><button id="home" title="Centra la città" aria-label="Centra la città">⌖</button><button id="citybtn" title="Mostra o nascondi i comandi città" aria-label="Gestisci città">🏗</button><button id="fullscreen" title="Schermo intero" aria-label="Attiva schermo intero">⛶</button></div>
 <div id="notice"></div>
 <section id="city-dock" hidden aria-label="Costruisci ed espandi Lindblum">
 <div class="city-title"><b>🏘 LINDBLUM · <span id="tiles-count">4.096</span> TILE</b><span id="city-mode-hint">Tocca un tipo di costruzione</span></div>
@@ -58,23 +69,12 @@ button,input{font:inherit}button{color:#fff;border:1px solid #c2a87c;border-radi
 <button data-city-build="off">✕ Esci</button>
 </div>
 </section>
-<div id="footer"><div id="hint">Avvio automatico del mondo 3D FF9…</div><div class="actions"><button id="all">▣ Tutte</button><button id="move">➤ Marcia</button><button id="fight">⚔ Attacca</button><button id="recruit">♟ Recluta 60</button><button id="pause">Ⅱ Pausa</button></div></div>
-<section id="asset-panel" aria-label="Importa asset originali">
-<h2>Gaia RTS · Overworld originale</h2>
-<p>La <b>mappa 3D autentica</b> e i personaggi di Final Fantasy IX vengono caricati <b>automaticamente</b> dal sito. Attendi il completamento del caricamento: non devi selezionare file. Questa è una versione RTS sperimentale per smartphone.</p>
-<label for="pack-file">Importazione manuale (solo alternativa)</label>
-<input id="pack-file" type="file" accept=".zip,application/zip" aria-label="Seleziona il pacchetto iniziale Gaia RTS">
-<p id="import-status" class="small" role="status" aria-live="polite">Preparazione scenario Gaia RTS: download automatico degli asset 3D…</p>
-<hr style="border:0;border-top:1px solid #746c53;margin:16px 0">
-<label for="terrain-file">Oppure: Overworld 3D originale (.glb)</label>
-<input id="terrain-file" type="file" accept=".glb,model/gltf-binary">
-<label for="unit-file">Modelli FF9 originali (.glb, anche più di uno)</label>
-<input id="unit-file" type="file" accept=".glb,model/gltf-binary" multiple>
-<p id="asset-info">Nessun asset ancora caricato.</p>
-<div class="row"><button id="start">Avvia l'RTS</button><button id="close">Chiudi</button></div>
-<p class="small">La demo include ora una città 64×64 su griglia sopra la mappa originale: case, caserma, magazzino, lotti 16×16 espandibili e risorse esterne. I singoli personaggi sono ulteriormente ridotti di 1/10. La griglia è visiva e logica, mentre le texture originali di Gaia restano invariate. Il catalogo originale conta 70 file GLB, disponibili nella cartella <a href="assets/catalog.json" target="_blank" rel="noopener">asset FF9</a>. Per la prima schermaglia vengono caricati 13 modelli, così lo smartphone non deve elaborare l’intero catalogo. I GLB attuali sono statici, senza scheletro né clip: il gioco genera pose 3D di marcia, con braccia alternate al passo e fase sincronizzata alla distanza percorsa, attacco e reazione ai colpi tramite morph target GPU. Gli scheletri e le animazioni originali potranno sostituire questa soluzione provvisoria.</p><p class="small">Gli asset vengono scaricati dalla stessa installazione GitHub Pages e, quando possibile, memorizzati sul dispositivo tramite IndexedDB. Gli ordini e i movimenti restano locali. Le città sono riferimenti tattici provvisori sulla mappa originale, da calibrare sulle posizioni canoniche.</p>
-<p class="small">Fonti: <a href="https://models.spriters-resource.com/pc_computer/finalfantasyix/asset/303153/" target="_blank" rel="noopener">Overworld 3D (Models Resource)</a> · <a href="https://github.com/GameJawnsInc/Dream-World-IX" target="_blank" rel="noopener">FF9 Map Kit per esportare GEO_SUB_W0_* in GLB</a></p>
-</section>
+<div id="footer"><div id="hint" role="status" aria-live="polite">Caricamento automatico di Gaia…</div><button id="retry" hidden>Riprova caricamento</button><div class="actions"><button id="all">▣ Tutte</button><button id="move">➤ Marcia</button><button id="fight">⚔ Attacca</button><button id="recruit">♟ Recluta 60</button><button id="pause">Ⅱ Pausa</button></div></div>
+<div id="orientation-warning" role="alert" aria-label="Gioca in orizzontale">
+<div class="turn-icon" aria-hidden="true">↻</div>
+<strong>Ruota lo smartphone</strong>
+<p>Gaia RTS si gioca esclusivamente in orizzontale. Disattiva il blocco rotazione se necessario.</p>
+</div>
 <div id="result"><div><h2 id="result-title">Campagna terminata</h2><button id="restart">Ricomincia</button></div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -466,30 +466,34 @@ $('fight').onclick=()=>{
 };
 $('recruit').onclick=()=>{const base=towns.find(t=>t.name==='Lindblum');if(!base||gold<60)return;gold-=60;const u=newUnit(base.p.x+(Math.random()-.5)*.3,base.p.z+.14,1,unitID);if(u){selected.clear();selected.add(u.id);for(const p of units)p.selring.visible=selected.has(p.id)}else{gold+=60;flash('Nessuna zona libera per reclutare')}updateHUD()};
 $('pause').onclick=()=>{paused=!paused;updateHUD()};
-$('assetbtn').onclick=()=>{$('asset-panel').hidden=false};
-$('close').onclick=()=>{$('asset-panel').hidden=true};
 $('restart').onclick=()=>setupUnits();
-$('asset-panel').addEventListener('click',e=>e.stopPropagation());
-async function takeFile(file,key){if(!file||!file.name.toLowerCase().endsWith('.glb'))throw Error('Serve un file .glb');let bytes=await file.arrayBuffer();await store(key,bytes);return loadGLB(bytes)}
-$('terrain-file').onchange=async e=>{try{let f=e.target.files?.[0];if(!f)return;let gltf=await takeFile(f,'world');fitWorld(gltf);$('asset-info').textContent='Overworld FF9 caricato ✓';flash('Geometria autentica del terreno caricata')}catch(err){flash('Errore nel modello della mappa: '+err.message)}};
-$('unit-file').onchange=async e=>{try{
- let files=[...(e.target.files||[])];if(!files.length)return;
- unitAssets=[];unitRoles=[];
- for(let i=0;i<files.length;i++){
-  const gltf=await takeFile(files[i],'unit-'+i);
-  gltf.userData={...(gltf.userData||{}),gaiaDisplayName:files[i].name};
-  unitAssets.push(gltf);unitRoles.push('auto');
+$('retry').onclick=()=>location.reload();
+async function toggleFullscreen(){
+ try{
+  if(document.fullscreenElement){
+   await document.exitFullscreen();
+   return;
+  }
+  if(!document.documentElement.requestFullscreen)throw Error('non supportato');
+  await document.documentElement.requestFullscreen();
+  // Screen Orientation locking is optional: browsers generally require
+  // fullscreen and still may deny it. Portrait players see a blocking overlay.
+  try{await screen.orientation?.lock?.('landscape')}catch(error){
+   console.info('Blocco orientamento non disponibile, ruotare il telefono',error);
+  }
+ }catch(error){
+  flash('Fullscreen non disponibile in questo browser. Usa la modalità orizzontale.');
  }
- await store('unit-count',new TextEncoder().encode(String(files.length)).buffer);
- await store('unit-roles',new TextEncoder().encode(JSON.stringify(unitRoles)).buffer);
- await store('unit-names',new TextEncoder().encode(JSON.stringify(unitAssets.map((a,i)=>a.userData?.gaiaDisplayName||'FF9 unit '+i))).buffer);
- $('asset-info').textContent='Overworld: '+(world?'✓':'mancante')+' · Modelli: '+unitAssets.length;
- flash(unitAssets.length+' modelli originali caricati');
-}catch(err){console.error(err);flash('Errore modello: '+err.message)}};
+}
+$('fullscreen').onclick=toggleFullscreen;
+document.addEventListener('fullscreenchange',()=>{
+ $('fullscreen').textContent=document.fullscreenElement?'⤡':'⛶';
+ $('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Esci da schermo intero':'Attiva schermo intero');
+ setCamera();
+});
 async function importStarter(file){
- if(!file)return;
- const status=$('import-status');
- $('pack-file').disabled=true;$('start').disabled=true;
+ if(!file)return false;
+ const status=$('hint');
  try{
   status.textContent='Apertura archivio ZIP ('+(file.size/1048576).toFixed(1)+' MB)…';
   const zip=await JSZip.loadAsync(file);
@@ -523,28 +527,39 @@ async function importStarter(file){
  await store('unit-names',new TextEncoder().encode(JSON.stringify(unitAssets.map((a,i)=>a.userData?.gaiaDisplayName||'FF9 unit '+i))).buffer);
   }catch(err){console.warn('Impossibile memorizzare tutti gli asset nel browser',err)}
   status.textContent='Pronto: Overworld originale + '+unitAssets.length+' modelli FF9. Comandi touch attivi.';
-  $('asset-info').textContent='Overworld FF9 ✓ · Modelli: '+unitAssets.length+' ✓';
   setupUnits();
-  $('asset-panel').hidden=true;
- }catch(err){console.error(err);status.textContent='Importazione non riuscita: '+err.message;flash('Errore ZIP: '+err.message)}
- finally{$('pack-file').disabled=false;$('start').disabled=false}
+  return ready;
+ }catch(err){
+  console.error(err);status.textContent='Caricamento non riuscito: '+err.message;
+  return false;
+ }
 }
-$('pack-file').onchange=e=>importStarter(e.target.files?.[0]);
-$('start').onclick=()=>{if(!world){flash('Importa prima il GLB originale della mappa FF9');return}if(unitAssets.length)setupUnits();else{const raw=toWorld(-1100,-790);view.target.copy(nearGround(raw.x,raw.z,70)||view.target);view.span=START_ZOOM;setCamera();flash('Overworld FF9 autentico: modalità esplorazione, importa i mini-personaggi per giocare')} $('asset-panel').hidden=true};
-async function restore(){try{const wb=await loadSaved('world');if(wb){fitWorld(await loadGLB(wb));}const cnt=await loadSaved('unit-count');let n=cnt?Number(new TextDecoder().decode(cnt)):0;
- const rolesBuffer=await loadSaved('unit-roles');
- unitRoles=rolesBuffer?JSON.parse(new TextDecoder().decode(rolesBuffer)):[];
- const namesData=await loadSaved('unit-names');
- const savedNames=namesData?JSON.parse(new TextDecoder().decode(namesData)):[];
- for(let i=0;i<Math.min(n,30);i++){
-  const buf=await loadSaved('unit-'+i);
-  if(buf){
-   const modelAsset=await loadGLB(buf);
-   const fallback=i===5&&n===13?'Chocobo':'FF9_unit_'+i;
-   modelAsset.userData={...(modelAsset.userData||{}),gaiaDisplayName:savedNames[i]||fallback};
-   unitAssets.push(modelAsset);
+async function restore(){
+ try{
+  const wb=await loadSaved('world');if(wb)fitWorld(await loadGLB(wb));
+  const cnt=await loadSaved('unit-count');
+  const n=cnt?Number(new TextDecoder().decode(cnt)):0;
+  const roles=await loadSaved('unit-roles');
+  unitRoles=roles?JSON.parse(new TextDecoder().decode(roles)):[];
+  const namesData=await loadSaved('unit-names');
+  const savedNames=namesData?JSON.parse(new TextDecoder().decode(namesData)):[];
+  unitAssets=[];
+  for(let i=0;i<Math.min(n,30);i++){
+   const bytes=await loadSaved('unit-'+i);
+   if(bytes){
+    const modelAsset=await loadGLB(bytes);
+    modelAsset.userData={...(modelAsset.userData||{}),
+      gaiaDisplayName:savedNames[i]||(i===5&&n===13?'Chocobo':'FF9_unit_'+i)};
+    unitAssets.push(modelAsset);
+   }
   }
- }if(world&&unitAssets.length){$('asset-info').textContent='Overworld originale e '+unitAssets.length+' mini-personaggi salvati ✓';setupUnits();$('asset-panel').hidden=true}else{if(world){const raw=toWorld(-1100,-790);view.target.copy(nearGround(raw.x,raw.z,70)||view.target);view.span=START_ZOOM;setCamera();$('asset-panel').hidden=true;flash('Mappa originale FF9 caricata: usa ⚙ per aggiungere i mini-personaggi')} $('asset-info').textContent=(world?'Overworld originale ✓':'Overworld mancante')+' · Miniature: '+unitAssets.length}}catch(e){console.error(e);flash('Asset salvati non caricabili: '+e.message)}}
+  if(world&&unitAssets.length){
+   setupUnits();
+   return ready;
+  }
+ }catch(error){console.warn('Asset FF9 in cache non utilizzabili',error)}
+ return false;
+}
 function tick(dt){
  if(!ready||paused)return;
  gold+=dt*(2+towns.filter(t=>t.side===1).length);
@@ -630,7 +645,7 @@ window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);s
 function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;tick(dt);renderer.render(scene,camera);if(noticeUntil&&t>noticeUntil){noticeUntil=0;$('notice').classList.remove('visible')}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 async function boot(){
- $('import-status').textContent='Caricamento automatico del pacchetto FF9 in corso…';
+ $('hint').textContent='Caricamento automatico del pacchetto FF9…';
  // A standalone private build may embed its real FF9 starter ZIP directly in this document.
  // Standalone builds may embed the starter ZIP; the hosted site uses a separate local ZIP.
  const embedded=$('embedded-gaia-starter');
@@ -651,7 +666,7 @@ async function boot(){
   if(response.ok){
    const size=Number(response.headers.get('content-length')||0);
    if(size>80*1024*1024)throw Error('Asset ZIP too large');
-   const status=$('import-status');
+   const status=$('hint');
    const total=Number(response.headers.get('content-length')||0);
    let payload;
    if(response.body){
@@ -667,7 +682,10 @@ async function boot(){
    if(ready)return;
   }
  }catch(e){console.info('Pacchetto automatico non disponibile',e)}
- await restore();
+ if(await restore())return;
+ $('hint').textContent='Impossibile caricare gli asset FF9. Controlla la connessione e riprova.';
+ $('retry').hidden=false;
+ flash('Gli asset non sono disponibili: usa Riprova caricamento.');
 }
 boot();
 </script></body></html>
