@@ -92,3 +92,14 @@ test('founding is a deliberate visible preview, with cancel and confirm before o
  assert.match(html,/if\(pendingVillage\)\{pendingVillage\.dispose\(\);pendingVillage=null\}/);
  assert.match(html,/Math\.hypot\(p\.x-hero\.p\.x,p\.z-hero\.p\.z\)>6\.5/);
 });
+
+test('first-time founding immediately previews surveyed safe land and provides an alternative finder',()=>{
+ assert.match(html,/SURVEYED_FOUNDING_SITES/);
+ assert.match(html,/const checked=surveyed\?validateVillageSite\(surveyed,onGround,terrainAt\):null/);
+ assert.match(html,/const pos=surveyedGround\|\|/);
+ assert.match(html,/id="find-foundation"/);
+ assert.match(html,/function previewNearbyFounding\(\)/);
+ assert.match(html,/if\(current\)previewFoundingAt\(current\)/);
+ assert.match(html,/if\(!pendingVillage\)previewNearbyFounding\(\)/);
+ assert.match(html,/\$\('find-foundation'\)\.onclick=previewNearbyFounding/);
+});
