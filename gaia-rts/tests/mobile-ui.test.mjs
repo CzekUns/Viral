@@ -6,7 +6,7 @@ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
 test('mobile UI blocks portrait gameplay and documents rotation',()=>{
  assert.match(html,/@media\(orientation:portrait\) and \(pointer:coarse\)/);
  assert.match(html,/id="orientation-warning"/);
- assert.match(html,/Gaia RTS si gioca esclusivamente in orizzontale/);
+ assert.match(html,/Gaia RTS si gioca in orizzontale/);
 });
 test('real fullscreen has a working event and optional orientation lock',()=>{
  assert.match(html,/id="fullscreen"/);
@@ -37,4 +37,24 @@ test('live city zones reference actual 3D material, UV and steepness',()=>{
  assert.match(html,/tri\.slope=/);
  assert.match(html,/surfaceTexturePixels/);
  assert.match(html,/terrainAt,?/);
+});
+
+test('game uses immersive analog stick and MOD menu instead of the old command bars',()=>{
+ assert.match(html,/id="touch-stick"/);
+ assert.match(html,/id="stick-knob"/);
+ assert.match(html,/id="mod-toggle"/);
+ assert.match(html,/id="menu" hidden/);
+ assert.match(html,/data-action="new-game"/);
+ assert.match(html,/data-action="found"/);
+ assert.doesNotMatch(html,/id="footer"/);
+ assert.doesNotMatch(html,/id="settings"/);
+ assert.doesNotMatch(html,/id="city-dock"/);
+});
+test('new game chooses the hero before any player village or prefabricated city',()=>{
+ assert.match(html,/id="hero-list"/);
+ assert.match(html,/function showNewGame\(\)/);
+ assert.match(html,/function startHeroGame\(/);
+ assert.match(html,/createGaiaVillage/);
+ assert.match(html,/function foundVillage\(\)/);
+ assert.doesNotMatch(html,/function setupUnits\(\)/);
 });
