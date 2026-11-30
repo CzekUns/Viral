@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES} from '../house-atlas-preview.js';
+import {createHash} from 'node:crypto';
+import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES,HOUSE_ATLAS_TILE_PIXELS} from '../house-atlas-preview.js';
 import {HOUSE_STYLES,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
 
 test('three approved houses are embedded as genuine transparent WebP, not placeholders',()=>{
@@ -12,13 +13,16 @@ test('three approved houses are embedded as genuine transparent WebP, not placeh
  assert.equal(bytes.subarray(0,4).toString(),'RIFF');
  assert.equal(bytes.subarray(8,12).toString(),'WEBP');
  assert.equal(bytes.readUInt32LE(4)+8,bytes.length);
- assert.ok(bytes.length>5000&&bytes.length<30000);
+ assert.ok(bytes.length>30000&&bytes.length<60000);
+ assert.equal(HOUSE_ATLAS_TILE_PIXELS,256);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'5d92e8625e3ba3e18eb3e7671564e013f2b1d1ec763bfa68b776fa932e87f7ef',
+  'the in-game texture must be the new 256px three-city redraw, not the old atlas');
  // VP8X canvas width/height (3 bytes, little-endian, stored as size-1).
  assert.equal(bytes.subarray(12,16).toString(),'VP8X');
  const width=bytes[24]+(bytes[25]<<8)+(bytes[26]<<16)+1;
  const height=bytes[27]+(bytes[28]<<8)+(bytes[29]<<16)+1;
- assert.equal(width,216);
- assert.equal(height,72);
+ assert.equal(width,768);
+ assert.equal(height,256);
  assert.ok((bytes[20]&0x10)!==0,'expect WebP alpha channel for overlay');
 });
 
@@ -57,7 +61,7 @@ test('embedded image can be split into three UV-aligned strips without network r
   assert.ok(Math.abs(item.repeat.x-1/3)<1e-9);
   assert.ok(Math.abs(item.offset.x-i/3)<1e-9);
   assert.equal(item.colorSpace,'srgb');
-  assert.equal(item.magFilter,3,'nearest-neighbour enlargement avoids blurry 72px WebP interpolation');
+  assert.equal(item.magFilter,2,'smooth filtering for 256px overhead house illustrations');
  }
  atlas.dispose();
  assert.ok(HOUSE_STYLES.every(x=>atlas.textures[x].disposed));
