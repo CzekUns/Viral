@@ -82,7 +82,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
-import {createGaiaCityBuilder,CITY_BUILDINGS,CITY_TILE} from './city-builder.js?v=city64-v2';
+import {createGaiaCityBuilder,CITY_BUILDINGS,CITY_TILE} from './city-builder.js?v=biomes-v1';
+import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({canvas:$('viewport'),antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
@@ -99,6 +100,7 @@ const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
 let cityBuilder=null,activeBuild=null;
 let mapInfo={originalCenter:new THREE.Vector3(),scale:1},surfaceCells=new Map(),surfaceTris=[],surfaceBounds=null;const surfaceStep=10;
+const surfaceTexturePixels=new WeakMap();
 let pointerId=null,pointers=new Map(),started=null,moved=false,pinchDist=0,noticeUntil=0,last=performance.now(),unitID=0;
 const loader=new GLTFLoader(),ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
 const assetsUrl=(buffer)=>URL.createObjectURL(new Blob([buffer],{type:'model/gltf-binary'}));
@@ -150,6 +152,10 @@ function buildSurfaceIndex(){
  const put=(i,j,id)=>{const key=i+':'+j;let arr=surfaceCells.get(key);if(!arr){arr=[];surfaceCells.set(key,arr)}arr.push(id)};
  for(const o of landMeshes){
   o.updateWorldMatrix(true,false);const geometry=o.geometry,attrib=geometry.getAttribute('position'),inds=geometry.getIndex();
+  const texcoord=geometry.getAttribute('uv');
+  const material=Array.isArray(o.material)?o.material[0]:o.material;
+  const materialName=material?.name||o.name||'terrain';
+  const texture=material?.map||null;
   if(!attrib)continue;let count=inds?inds.count:attrib.count;
   for(let n=0;n+2<count;n+=3){
    a.fromBufferAttribute(attrib,inds?inds.getX(n):n).applyMatrix4(o.matrixWorld);
@@ -158,17 +164,62 @@ function buildSurfaceIndex(){
    const area=Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z));
    if(area<.001)continue;
    const minx=Math.min(a.x,b.x,c.x),maxx=Math.max(a.x,b.x,c.x),minz=Math.min(a.z,b.z,c.z),maxz=Math.max(a.z,b.z,c.z);
-   const tri=[a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z],id=surfaceTris.length;surfaceTris.push(tri);
+   const tri=[a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z],id=surfaceTris.length;
+   // Land classification is attached to original triangles, never painted
+   // onto the copyrighted source mesh. Barycentric interpolation keeps texture
+   // sampling aligned with the authentic FF9 UV coordinates.
+   tri.material=materialName;tri.texture=texture;
+   const j0=inds?inds.getX(n):n,j1=inds?inds.getX(n+1):n+1,j2=inds?inds.getX(n+2):n+2;
+   if(texcoord)tri.uv=[
+     texcoord.getX(j0),texcoord.getY(j0),
+     texcoord.getX(j1),texcoord.getY(j1),
+     texcoord.getX(j2),texcoord.getY(j2)
+   ];
+   const dx1=b.x-a.x,dz1=b.z-a.z,dx2=c.x-a.x,dz2=c.z-a.z,det=dx1*dz2-dx2*dz1;
+   if(Math.abs(det)>1e-7){
+    const slopeX=((b.y-a.y)*dz2-(c.y-a.y)*dz1)/det;
+    const slopeZ=(dx1*(c.y-a.y)-dx2*(b.y-a.y))/det;
+    tri.slope=Math.atan(Math.hypot(slopeX,slopeZ))*180/Math.PI;
+   }else tri.slope=90;
+   surfaceTris.push(tri);
    for(let i=Math.floor((minx-surfaceBounds.min.x)/surfaceStep);i<=Math.floor((maxx-surfaceBounds.min.x)/surfaceStep);i++)
     for(let j=Math.floor((minz-surfaceBounds.min.z)/surfaceStep);j<=Math.floor((maxz-surfaceBounds.min.z)/surfaceStep);j++)put(i,j,id);
   }
  }
 }
-function getSurface(x,z){
+function texturePixel(texture,uv){
+ if(!texture||!uv||typeof document==='undefined')return null;
+ let cached=surfaceTexturePixels.get(texture);
+ if(cached===undefined){
+  try{
+   const image=texture.image||texture.source?.data;
+   if(!image?.width||!image?.height){surfaceTexturePixels.set(texture,null);return null}
+   if(image.data?.length){
+    cached={data:image.data,width:image.width,height:image.height,channels:image.data.length/(image.width*image.height)};
+   }else{
+    const canvas=document.createElement('canvas');
+    canvas.width=image.width;canvas.height=image.height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0);
+    cached={data:ctx.getImageData(0,0,image.width,image.height).data,
+      width:image.width,height:image.height,channels:4};
+   }
+   surfaceTexturePixels.set(texture,cached);
+  }catch(error){console.warn('Texture FF9 non campionabile, uso solo pendenza',error);surfaceTexturePixels.set(texture,null);return null}
+ }
+ if(!cached)return null;
+ const wrap=v=>((v%1)+1)%1;
+ const u=wrap(uv[0]),v=wrap(uv[1]);
+ const px=Math.min(cached.width-1,Math.floor(u*cached.width));
+ const py=Math.min(cached.height-1,Math.floor((texture.flipY?1-v:v)*cached.height));
+ const i=(py*cached.width+px)*cached.channels;
+ return [cached.data[i],cached.data[i+1],cached.data[i+2]];
+}
+function getSurface(x,z,withBiome=false){
  if(!surfaceBounds)return null;
  const i=Math.floor((x-surfaceBounds.min.x)/surfaceStep),j=Math.floor((z-surfaceBounds.min.z)/surfaceStep);
  const candidates=surfaceCells.get(i+':'+j);if(!candidates)return null;
- let best=-Infinity;
+ let best=-Infinity,bestTriangle=null,bestWeights=null;
  for(const id of candidates){const t=surfaceTris[id];
   const ax=t[0],az=t[2],bx=t[3],bz=t[5],cx=t[6],cz=t[8];
   const den=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);
@@ -177,11 +228,27 @@ function getSurface(x,z){
   const beta=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/den;
   const gamma=1-alpha-beta;
   if(alpha<-.0001||beta<-.0001||gamma<-.0001)continue;
-  const y=alpha*t[1]+beta*t[4]+gamma*t[7];if(y>best)best=y;
+  const y=alpha*t[1]+beta*t[4]+gamma*t[7];
+  if(y>best){
+   best=y;
+   if(withBiome){bestTriangle=t;bestWeights=[alpha,beta,gamma]}
+  }
  }
- return Number.isFinite(best)?new THREE.Vector3(x,best,z):null;
+ if(!Number.isFinite(best))return null;
+ if(!withBiome)return new THREE.Vector3(x,best,z);
+ const uv=bestTriangle?.uv,b=bestWeights;
+ const rgb=uv&&b?texturePixel(bestTriangle.texture,[
+   uv[0]*b[0]+uv[2]*b[1]+uv[4]*b[2],
+   uv[1]*b[0]+uv[3]*b[1]+uv[5]*b[2]
+ ]):null;
+ return {height:best,material:bestTriangle?.material||'terrain',
+   slope:bestTriangle?.slope??0,rgb};
 }
 function onGround(x,z){return getSurface(x,z)}
+function terrainAt(x,z){
+ const sample=getSurface(x,z,true);
+ return sample?classifyGaiaTerrain(sample):classifyGaiaTerrain({material:'sea'});
+}
 function nearGround(x,z,maxRadius=35){
  let p=cityBuilder?.groundAt(x,z)||onGround(x,z);if(p)return p;
  for(let r=surfaceStep;r<=maxRadius;r+=surfaceStep)for(let k=0;k<20;k++){
@@ -282,7 +349,7 @@ function setupUnits(){
  setCity('Alexandria',-1210,-940,-1);
  const l=towns.find(c=>c.name==='Lindblum'),a=towns.find(c=>c.name==='Alexandria'),b=towns.find(c=>c.name==='Burmecia');
  if(l){
-  cityBuilder=createGaiaCityBuilder({THREE,scene,center:l.p,getGround:onGround,
+  cityBuilder=createGaiaCityBuilder({THREE,scene,center:l.p,getGround:onGround,terrainAt,
    onChange:()=>{$('tiles-count').textContent=cityBuilder.buildableCount.toLocaleString('it-IT');updateHUD()}});
   l.mesh.visible=false; // The actual city replaces its old symbolic marker.
   $('city-dock').hidden=false;
