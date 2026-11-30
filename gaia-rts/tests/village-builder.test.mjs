@@ -49,7 +49,9 @@ test('high relief is draped rather than flattened, and buildings cannot bridge a
  const hill=(x,z)=>new V3(x,x>.1?1.2:0,z);
  const valid=validateVillageSite({x:0,z:0},hill,grass);
  assert.equal(valid.ok,true);
- assert.ok(Math.max(...valid.heights)-Math.min(...valid.heights)>1);
+ const sampled=[...valid.heights].filter(Number.isFinite);
+ assert.ok(Math.max(...sampled)-Math.min(...sampled)>1,'the source cliff is preserved');
+ assert.ok(valid.validCount<256,'unsafe cliff tiles are excluded from the buildable mask');
  const scene=new Obj();
  const city=createGaiaVillage({THREE,scene,center:{x:0,z:0},getGround:hill,terrainAt:grass});
  assert.equal(city.ok,true);
@@ -105,4 +107,40 @@ test('protected mountain squares never render tiles and reject houses',()=>{
  assert.equal(shadedTiles.geometry.indices.length/6,city.buildableTileCount,
   'one quad only for each safe tile, no mountain overlay');
  city.dispose();
+});
+
+test('a village in preview mode never creates buildings and can become committed',()=>{
+ const scene=new Obj();
+ const city=createGaiaVillage({THREE,scene,center:{x:0,z:0},
+  getGround:floor,terrainAt:grass,preview:true});
+ assert.equal(city.ok,true);
+ assert.equal(city.buildings.length,0);
+ assert.equal(city.resources.length,0);
+ const patch=city.group.children.find(o=>o.geometry?.indices);
+ assert.ok(patch);
+ assert.equal(patch.material.opacity,.24,'preview is deliberately translucent');
+ city.setPreview(false);
+ assert.equal(patch.material.opacity,.45,'confirmation reveals the owned cells');
+ city.dispose();
+});
+test('each tile has separate corner heights, preventing raised flat patches over slopes',()=>{
+ const inclined=(x,z)=>new V3(x,x*.20+z*.05,z);
+ const scene=new Obj();
+ const village=createGaiaVillage({THREE,scene,center:{x:0,z:0},
+  getGround:inclined,terrainAt:grass});
+ assert.equal(village.ok,true);
+ const patch=village.group.children.find(o=>o.geometry?.indices);
+ const vertex=patch.geometry.position.array;
+ assert.notEqual(vertex[1],vertex[4],'corners follow the original hillside');
+ assert.notEqual(vertex[1],vertex[7],'four corner samples are not a floating flat quad');
+ village.dispose();
+});
+test('unreachable isolated safe islands are excluded from village owned tiles',()=>{
+ const isolated=(x,z)=>(
+  (x<-.24||x>.24)?grass():{kind:'montagna',buildable:false});
+ const valid=validateVillageSite({x:0,z:0},floor,isolated);
+ assert.equal(valid.ok,true);
+ assert.ok(valid.mask.some(v=>v===0));
+ const west=valid.mask[8*16+1],east=valid.mask[8*16+14];
+ assert.ok(west!==east,'only one continuous component is owned');
 });
