@@ -8,6 +8,15 @@ export const CITY_ANCHORS=Object.freeze({
  Alexandria:{x:-1210,z:-940},
  Burmecia:{x:-1040,z:-675}
 });
+// Terrain locations surveyed against the ORIGINAL 3D FF9 overworld GLB
+// (raw model X/Z, converted with toWorld() at runtime). These are nearby
+// buildable footholds, NOT claimed to be exact canonical city centres.
+// Each passed a 16x16 per-cell height/biome survey with a level 3x3 seed.
+export const SURVEYED_FOUNDING_SITES=Object.freeze({
+ Lindblum:{x:-992.99,z:-852.50},
+ Alexandria:{x:-1201.51,z:-948.49},
+ Burmecia:{x:-1022.61,z:-670.34}
+});
 export const HEROES=Object.freeze([
  {id:'zidane',name:'Gidan',asset:'01_Playable_Characters/Zidane__303117.glb',match:'zidane',anchor:'Lindblum',home:'Lindblum'},
  {id:'vivi',name:'Vivi',asset:'01_Playable_Characters/Vivi__303115.glb',match:'vivi',anchor:'Alexandria',home:'Dali (zona provvisoria vicino ad Alexandria)'},
