@@ -18,50 +18,71 @@ const sampleCoords=(n,size=16)=>{
  return arr;
 };
 export function validateVillageSite(center,getGround,terrainAt,{tiles=VILLAGE_TILES,tile=CITY_TILE}={}){
- if(!center||!Number.isFinite(center.x)||!Number.isFinite(center.z))
+ if(!center||![center.x,center.z].every(Number.isFinite))
   return {ok:false,reason:'Posizione non valida'};
  const origin={x:center.x-tiles*tile/2,z:center.z-tiles*tile/2};
- const mask=new Uint8Array(tiles*tiles),heights=new Float32Array(tiles*tiles);
- heights.fill(NaN);
- let validCount=0;
+ const n=tiles*tiles,mask=new Uint8Array(n),heights=new Float32Array(n);
+ const corners=new Float32Array(n*4);heights.fill(NaN);corners.fill(NaN);
+ // Surface must actually exist at every corner of each owned cell.
+ // Otherwise the mesh appears suspended across ravines or hidden in hills.
  for(let z=0;z<tiles;z++)for(let x=0;x<tiles;x++){
-  const wp={x:origin.x+(x+.5)*tile,z:origin.z+(z+.5)*tile};
-  const zone=terrainAt(wp.x,wp.z),ground=getGround(wp.x,wp.z);
-  if(!zone?.buildable||!ground||!Number.isFinite(ground.y))continue;
-  const i=z*tiles+x;mask[i]=1;heights[i]=ground.y;validCount++;
+  const px=origin.x+x*tile,pz=origin.z+z*tile,i=z*tiles+x;
+  const centerX=px+tile*.5,centerZ=pz+tile*.5;
+  const zone=terrainAt(centerX,centerZ),middle=getGround(centerX,centerZ);
+  if(!zone?.buildable||!middle||!Number.isFinite(middle.y))continue;
+  const eps=tile*.025;
+  const probes=[[px+eps,pz+eps],[px+tile-eps,pz+eps],
+   [px+eps,pz+tile-eps],[px+tile-eps,pz+tile-eps]];
+  const ys=[middle.y];let allowed=true;
+  for(let j=0;j<4;j++){
+   const [xx,zz]=probes[j],surface=getGround(xx,zz),biome=terrainAt(xx,zz);
+   if(!surface||!Number.isFinite(surface.y)||!biome?.buildable){allowed=false;break}
+   ys.push(surface.y);corners[i*4+j]=surface.y;
+  }
+  if(!allowed||Math.max(...ys)-Math.min(...ys)>tile*.52)continue;
+  mask[i]=1;heights[i]=middle.y;
  }
- // A village is a territory, NOT an enormous artificially levelled slab:
- // allow protected rock/forest cells inside its logical footprint, but never
- // draw/build on them. Require one continuous low-relief 3x3 seed plot.
- let firstCell=null,minDistance=Infinity,seedY=0;
+ // Choose a genuine 3x3 plot for the founding square, not just a single pixel.
+ let seed=null,seedScore=Infinity;
  for(let z=0;z<=tiles-3;z++)for(let x=0;x<=tiles-3;x++){
-  const samples=[];
-  for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++){
-   const idx=(z+dy)*tiles+x+dx;
-   if(!mask[idx]){samples.length=0;break}
-   samples.push(heights[idx]);
+  const levels=[];let valid=true;
+  for(let dy=0;dy<3&&valid;dy++)for(let dx=0;dx<3;dx++){
+   const k=(z+dy)*tiles+x+dx;
+   if(!mask[k]){valid=false;break}
+   levels.push(heights[k]);
   }
-  if(samples.length!==9)continue;
-  const low=Math.min(...samples),high=Math.max(...samples);
-  if(high-low>.15)continue;
+  if(!valid||Math.max(...levels)-Math.min(...levels)>.075)continue;
   const distance=Math.hypot(x+1.5-tiles/2,z+1.5-tiles/2);
-  if(distance<minDistance){
-   minDistance=distance;firstCell={x:x+1,z:z+1};seedY=heights[(z+1)*tiles+x+1];
+  if(distance<seedScore){seed={x:x+1,z:z+1};seedScore=distance}
+ }
+ if(!seed)return {ok:false,reason:'Nessun gruppo continuo di 3×3 tile pianeggianti'};
+ // Ignore disconnected islands: territorial plots must be reachable from
+ // the actual founding square without crossing protected ground.
+ const reachable=new Uint8Array(n),stack=[seed.z*tiles+seed.x];
+ reachable[stack[0]]=1;
+ while(stack.length){
+  const i=stack.pop(),x=i%tiles,z=Math.floor(i/tiles);
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const xx=x+dx,zz=z+dz;if(xx<0||zz<0||xx>=tiles||zz>=tiles)continue;
+   const to=zz*tiles+xx;if(!mask[to]||reachable[to])continue;
+   reachable[to]=1;stack.push(to);
   }
  }
- if(!firstCell)return {ok:false,reason:'Nessuna zona pianeggiante continua di almeno 3×3 tile'};
- return {ok:true,origin,height:seedY+.018,mask,heights,validCount,firstCell};
+ let validCount=0;
+ for(let i=0;i<n;i++)if(!reachable[i])mask[i]=0;else validCount++;
+ return {ok:true,origin,height:heights[seed.z*tiles+seed.x],
+  mask,heights,corners,validCount,firstCell:seed};
 }
-export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio'}){
+export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio',preview=false}){
  const initial=validateVillageSite(center,getGround,terrainAt);
  if(!initial.ok)return {ok:false,...initial};
  const {origin}=initial;
  const group=new THREE.Group();group.name=name;scene.add(group);
- const districts=[{x:0,z:0,w:VILLAGE_TILES,h:VILLAGE_TILES,mask:initial.mask,heights:initial.heights}];
+ const districts=[{x:0,z:0,w:VILLAGE_TILES,h:VILLAGE_TILES,mask:initial.mask,heights:initial.heights,corners:initial.corners}];
  const buildings=[],occupied=new Set(),resources=[];
  const material={
-  field:new THREE.MeshStandardMaterial({color:'#7e9668',transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}),
-  ext:new THREE.MeshStandardMaterial({color:'#d5bc77',transparent:true,opacity:.36,depthWrite:false,side:THREE.DoubleSide}),
+  field:new THREE.MeshStandardMaterial({color:'#7e9668',transparent:true,opacity:preview?.24:.45,depthWrite:false,side:THREE.DoubleSide}),
+  ext:new THREE.MeshStandardMaterial({color:'#d5bc77',transparent:true,opacity:preview?.20:.36,depthWrite:false,side:THREE.DoubleSide}),
   wall:new THREE.MeshStandardMaterial({color:'#d7c09b',roughness:.9}),
   roof:new THREE.MeshStandardMaterial({color:'#965d3d',roughness:1}),
   military:new THREE.MeshStandardMaterial({color:'#5b7894',roughness:.8}),
@@ -77,13 +98,18 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
    if(!d.mask[local])continue;
    const x0=origin.x+(d.x+tx)*CITY_TILE,x1=x0+CITY_TILE;
    const z0=origin.z+(d.z+tz)*CITY_TILE,z1=z0+CITY_TILE;
-   const y=d.heights[local]+.016;
+   const k=local*4,ys=[
+    d.corners[k]+.014,d.corners[k+1]+.014,
+    d.corners[k+2]+.014,d.corners[k+3]+.014
+   ];
    const i=vertices.length/3;
-   vertices.push(x0,y,z0,x1,y,z0,x0,y,z1,x1,y,z1);
+   vertices.push(x0,ys[0],z0,x1,ys[1],z0,x0,ys[2],z1,x1,ys[3],z1);
    indices.push(i,i+2,i+1,i+1,i+2,i+3);
-   const gy=y+.010;
-   gridPoints.push(x0,gy,z0,x1,gy,z0,x1,gy,z0,x1,gy,z1,
-    x1,gy,z1,x0,gy,z1,x0,gy,z1,x0,gy,z0);
+   const up=.008;
+   gridPoints.push(x0,ys[0]+up,z0,x1,ys[1]+up,z0,
+    x1,ys[1]+up,z0,x1,ys[3]+up,z1,
+    x1,ys[3]+up,z1,x0,ys[2]+up,z1,
+    x0,ys[2]+up,z1,x0,ys[0]+up,z0);
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
@@ -118,13 +144,19 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   for(let dz=z;dz<z+h;dz++)for(let dx=x;dx<x+w;dx++){
    const wp=worldPoint(dx,dz);levels.push(floorAt(wp.x,wp.z).y);
   }
-  return Math.max(...levels)-Math.min(...levels)<=.15;
+  return Math.max(...levels)-Math.min(...levels)<=.075;
  }
  function addBuilding(type,x,z){
   const {w,h}=VILLAGE_FOOTPRINTS[type]||{};
   if(!w||!safeBuild(type,x,z,w,h))return {ok:false,message:'Edificio fuori dal villaggio o terreno occupato'};
   const wp=worldPoint(x+(w-1)/2,z+(h-1)/2),floor=floorAt(wp.x,wp.z);
   if(!floor)return {ok:false,message:'Lotto senza piano edificabile'};
+  const foundationHeights=[];
+  for(let row=z;row<z+h;row++)for(let col=x;col<x+w;col++){
+   const cell=worldPoint(col,row),p=floorAt(cell.x,cell.z);
+   foundationHeights.push(p.y);
+  }
+  const buildingY=Math.max(...foundationHeights);
   const home=new THREE.Group(),ww=w*CITY_TILE*.86,dd=h*CITY_TILE*.86;
   const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.17;
   const body=new THREE.Mesh(new THREE.BoxGeometry(ww,bodyHeight,dd),
@@ -133,7 +165,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(ww,dd)*.7,bodyHeight*.75,4),
    type==='barracks'?material.military:material.roof);
   roof.rotation.y=Math.PI/4;roof.position.y=bodyHeight*1.23;home.add(roof);
-  home.position.set(wp.x,floor.y,wp.z);group.add(home);
+  home.position.set(wp.x,buildingY,wp.z);group.add(home);
   for(let tz=z;tz<z+h;tz++)for(let tx=x;tx<x+w;tx++)occupied.add(key(tx,tz));
   buildings.push({type,x,z});
   return {ok:true,message:type==='house'?'Casa costruita':type==='warehouse'?'Magazzino costruito':'Caserma costruita'};
@@ -145,7 +177,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   const centerNew={x:origin.x+(x+8)*CITY_TILE,z:origin.z+(z+8)*CITY_TILE};
   const valid=validateVillageSite(centerNew,getGround,terrainAt);
   if(!valid.ok)return {ok:false,message:'Non edificabile: '+valid.reason};
-  const d={x,z,w:16,h:16,mask:valid.mask,heights:valid.heights};districts.push(d);cloneFoot(d);
+  const d={x,z,w:16,h:16,mask:valid.mask,heights:valid.heights,corners:valid.corners};districts.push(d);cloneFoot(d);
   return {ok:true,message:'Nuovo lotto 16×16 acquistato'};
  }
  function resource(type,world){
@@ -187,13 +219,17 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   });
   Object.values(material).forEach(m=>m.dispose());
  }
- return {ok:true,group,origin,districts,buildings,resources,click,floorAt,worldPoint,dispose,
+ const setPreview=(on)=>{
+  material.field.opacity=on?.24:.45;
+  material.ext.opacity=on?.20:.36;
+ };
+ return {ok:true,group,origin,districts,buildings,resources,click,floorAt,worldPoint,dispose,setPreview,
   get tileCount(){return districts.reduce((n,d)=>n+d.w*d.h,0)},
   get buildableTileCount(){return districts.reduce((n,d)=>n+d.mask.reduce((a,b)=>a+b,0),0)},
   get center(){
    const seed=initial.firstCell;
    return new THREE.Vector3(origin.x+(seed.x+.5)*CITY_TILE,
-     initial.height+.05,origin.z+(seed.z+.5)*CITY_TILE);
+     initial.height+.03,origin.z+(seed.z+.5)*CITY_TILE);
   }
  };
 }
