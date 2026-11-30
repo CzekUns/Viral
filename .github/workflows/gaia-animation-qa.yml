@@ -81,3 +81,5 @@ jobs:
                   assert archive.read(filename)[:4]==b'glTF', filename
           print("FF9 starter: overworld + 13 authentic GLB units, ZIP valid")
           PY
+      - name: Validate building sites against original FF9 GLB raw UV texture
+        run: python3 gaia-rts/tests/verify-original-foundation.py
