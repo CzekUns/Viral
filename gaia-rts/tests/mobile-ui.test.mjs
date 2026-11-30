@@ -39,16 +39,32 @@ test('live city zones reference actual 3D material, UV and steepness',()=>{
  assert.match(html,/terrainAt,?/);
 });
 
-test('game uses immersive analog stick and MOD menu instead of the old command bars',()=>{
- assert.match(html,/id="touch-stick"/);
- assert.match(html,/id="stick-knob"/);
- assert.match(html,/id="mod-toggle"/);
+test('mobile controls match Seven Kingdoms, with popout MAPPA/MOD and separate options menu',()=>{
+ assert.match(html,/id="mobileRtsPad"/);
+ assert.match(html,/id="touchControlsToggle"/);
+ assert.match(html,/id="touchJoystick"/);
+ assert.match(html,/id="touchJoyThumb"/);
+ assert.match(html,/id="touchModifier"/);
+ assert.match(html,/id="menu-toggle"/);
+ assert.match(html,/>COMANDI<\/small>/);
+ assert.match(html,/>MOD<\/button>/);
  assert.match(html,/id="menu" hidden/);
  assert.match(html,/data-action="new-game"/);
  assert.match(html,/data-action="found"/);
+ assert.match(html,/installSevenStyleControls/);
+ assert.doesNotMatch(html,/id="touch-stick"/);
+ assert.doesNotMatch(html,/id="mod-toggle"/);
  assert.doesNotMatch(html,/id="footer"/);
  assert.doesNotMatch(html,/id="settings"/);
  assert.doesNotMatch(html,/id="city-dock"/);
+});
+test('the Seven Kingdoms joystick pans Gaia while MOD+stick drives the hero',()=>{
+ assert.match(html,/onPan:\(dx,dy\)=>/);
+ assert.match(html,/cameraFollowsHero=false/);
+ assert.match(html,/onHeroDirection:\(x,y,power\)=>/);
+ assert.match(html,/if\(sevenControls\?\.isModHeld\(\)\)/);
+ assert.match(html,/hero\.manualGoal=p\.clone\(\)/);
+ assert.match(html,/if\(!moving&&hero\.manualGoal\)/);
 });
 test('new game chooses the hero before any player village or prefabricated city',()=>{
  assert.match(html,/id="hero-list"/);
