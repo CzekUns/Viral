@@ -1,0 +1,53 @@
+/* FFIX hero/world origins and neutral GLB entries already present in CzekUns/Viral.
+ * Only Lindblum, Alexandria and Burmecia currently have georeferenced anchor
+ * points in the source mesh. Other hero origins explicitly use a temporary
+ * nearby-region anchor until the corresponding settlement is surveyed.
+ */
+export const CITY_ANCHORS=Object.freeze({
+ Lindblum:{x:-980,z:-860},
+ Alexandria:{x:-1210,z:-940},
+ Burmecia:{x:-1040,z:-675}
+});
+export const HEROES=Object.freeze([
+ {id:'zidane',name:'Gidan',asset:'01_Playable_Characters/Zidane__303117.glb',match:'zidane',anchor:'Lindblum',home:'Lindblum'},
+ {id:'vivi',name:'Vivi',asset:'01_Playable_Characters/Vivi__303115.glb',match:'vivi',anchor:'Alexandria',home:'Dali (zona provvisoria vicino ad Alexandria)'},
+ {id:'steiner',name:'Steiner',asset:'01_Playable_Characters/Steiner__303113.glb',match:'steiner',anchor:'Alexandria',home:'Alexandria'},
+ {id:'freya',name:'Freya',asset:'01_Playable_Characters/Freya__303108.glb',match:'freya',anchor:'Burmecia',home:'Burmecia'},
+ {id:'garnet',name:'Garnet',asset:'01_Playable_Characters/Garnet___Dagger__303110.glb',match:'garnet',anchor:'Alexandria',home:'Alexandria'},
+ {id:'eiko',name:'Eiko',asset:'01_Playable_Characters/Eiko__312357.glb',match:'eiko',anchor:'Lindblum',home:'Madain Sari (ancora da mappare: spawn provvisorio presso Lindblum)'},
+ {id:'quina',name:'Quina',asset:'01_Playable_Characters/Quina__303111.glb',match:'quina',anchor:'Lindblum',home:"Palude dei Qu (zona provvisoria presso Lindblum)"},
+ {id:'amarant',name:'Amarant',asset:'01_Playable_Characters/Amarant__310757.glb',match:'amarant',anchor:'Alexandria',home:'Treno (zona provvisoria presso Alexandria)'}
+]);
+export const NEUTRAL_ASSETS=Object.freeze({
+ Lindblum:[
+  {name:'Baku',file:'03_Non_Playable_Characters/Baku__313742.glb'},
+  {name:'Cinna',file:'02_Guests/Cinna__303106.glb'},
+  {name:'Marcus',file:'02_Guests/Marcus__313747.glb'},
+  {name:'Moogle',file:'03_Non_Playable_Characters/Moogle__F__303103.glb'}
+ ],
+ Alexandria:[
+  {name:'Ruby',file:'03_Non_Playable_Characters/Ruby__313748.glb'},
+  {name:'Soldato alessandrino',file:'03_Non_Playable_Characters/Alexandrian_Soldier_01__317905.glb'},
+  {name:'Morrid',file:'03_Non_Playable_Characters/Morrid__317921.glb'},
+  {name:'Moogle',file:'03_Non_Playable_Characters/Moogle__F__303103.glb'}
+ ],
+ Burmecia:[
+  {name:'Puck',file:'03_Non_Playable_Characters/Puck__313752.glb'},
+  {name:'Re di Burmecia',file:'03_Non_Playable_Characters/Burmecian_King__317922.glb'},
+  {name:'Fratley',file:'03_Non_Playable_Characters/Sir_Iron-Tail_Fratley__317915.glb'},
+  {name:'Moogle',file:'03_Non_Playable_Characters/Moogle__F__303103.glb'}
+ ]
+});
+export const assetUrl=rel=>'./assets/all/'+rel.split('/').map(encodeURIComponent).join('/');
+export function chooseHero(id){return HEROES.find(h=>h.id===id)||null}
+export function findHeroStart(anchor,getGround,terrainAt){
+ if(!anchor)return null;
+ for(const radius of [2,3,4,5.5,7,9,12,16,20]){
+  for(let k=0;k<24;k++){
+   const a=2*Math.PI*k/24,x=anchor.x+Math.cos(a)*radius,z=anchor.z+Math.sin(a)*radius;
+   const land=getGround(x,z),area=terrainAt(x,z);
+   if(land&&area?.buildable)return {x,y:land.y,z};
+  }
+ }
+ return null;
+}
