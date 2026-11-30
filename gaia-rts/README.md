@@ -1,3 +1,17 @@
+# Gaia RTS · Controlli smartphone e terreno protetto (30 novembre 2026)
+
+La versione pubblicata si apre direttamente nel gioco: **non presenta più il pannello iniziale di importazione GLB/ZIP**. Il pacchetto starter originale viene ancora scaricato automaticamente; se non è disponibile viene tentato il recupero da IndexedDB e compare il pulsante **Riprova caricamento**.
+
+- **Solo orizzontale su smartphone:** quando lo schermo è in verticale e il dispositivo è touch compare una schermata obbligatoria che blocca l'interazione finché non viene ruotato. L'orientamento può essere bloccato dal browser solo con permessi appropriati.
+- **Fullscreen:** pulsante `⛶` / `⤡`, con Fullscreen API e tentativo non bloccante di `screen.orientation.lock('landscape')`. Dove l'API non è supportata (per esempio browser iOS) il gioco rimane disponibile in modalità orizzontale. `manifest.webmanifest` richiede fullscreen e landscape per le installazioni compatibili.
+- **Testo non selezionabile:** `user-select:none` e `-webkit-touch-callout:none` per l'interfaccia, evitando highlight e callout mentre si trascina sullo smartphone.
+- **Edificabilità naturale:** `terrain-zoning.js` valuta i triangoli autentici del GLB di Gaia: superfici di costa e mare, pendenza, texture UV campionata (dove accessibile) per individuare foreste, roccia, neve e zone d'acqua. Le zone protette non ammettono nuovi lotti 16×16 né edifici su quei lotti. L'insediamento **iniziale 64×64** resta urbanizzato e disponibile anche se la topografia originaria sotto il piano era irregolare.
+- **Limite del riconoscimento:** l'overworld FF9 **non fornisce un layer GIS di biomi**. L'identificazione delle foreste tramite colore e dei rilievi tramite pendenza è una **classificazione euristica**; non è garantito che tutte le foreste o rocce siano riconosciute correttamente. In caso di texture non leggibili si applicano le restrizioni geometriche. La superficie e le texture originali non vengono alterate.
+- **Correzione 3D:** posizionamento di case, piazza e edifici estrattivi con assi X/Y/Z coerenti, prima errati su alcuni elementi.
+- **Test:** `terrain-zoning.test.mjs`, `mobile-ui.test.mjs` e `city-builder.test.mjs` verificano restrizioni ambientali, interfaccia smartphone, espansioni e contenuti originali. Un deploy riuscito non sostituisce il test visivo/WebGL su Android.
+
+---
+
 # Gaia RTS · Città edificabile su Gaia (prototipo 24/11/2026)
 
 **[Gioca con la città 64×64](https://czekuns.github.io/Viral/gaia-rts/authentic.html)**
