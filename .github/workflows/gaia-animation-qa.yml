@@ -8,6 +8,8 @@ on:
       - 'gaia-rts/procedural-animator.js'
       - 'gaia-rts/city-builder.js'
       - 'gaia-rts/terrain-zoning.js'
+      - 'gaia-rts/village-builder.js'
+      - 'gaia-rts/game-setup.js'
       - 'gaia-rts/tests/**'
       - '.github/workflows/gaia-animation-qa.yml'
   pull_request:
@@ -16,6 +18,8 @@ on:
       - 'gaia-rts/procedural-animator.js'
       - 'gaia-rts/city-builder.js'
       - 'gaia-rts/terrain-zoning.js'
+      - 'gaia-rts/village-builder.js'
+      - 'gaia-rts/game-setup.js'
       - 'gaia-rts/tests/**'
 
 permissions:
@@ -36,6 +40,8 @@ jobs:
           node --check gaia-rts/procedural-animator.js
           node --check gaia-rts/city-builder.js
           node --check gaia-rts/terrain-zoning.js
+          node --check gaia-rts/village-builder.js
+          node --check gaia-rts/game-setup.js
       - name: Verify gameplay module syntax
         shell: bash
         run: |
