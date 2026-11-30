@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,chooseHero,assetUrl,findHeroStart} from '../game-setup.js';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,chooseHero,assetUrl,findHeroStart} from '../game-setup.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../assets/catalog.json',import.meta.url),'utf8'));
 const files=new Set(catalog.models.map(o=>o.file));
@@ -40,4 +40,14 @@ test('hero spawns near mapped land and never inside protected mountain or water'
  assert.ok(start.x>=103);
  assert.ok(Math.hypot(start.x-100,start.z-100)<=20);
  assert.equal(findHeroStart({x:0,z:0},()=>null,()=>({buildable:false})),null);
+});
+
+test('each start zone has an explicitly surveyed buildable foothold away from steep city marker',()=>{
+ for(const [city,anchor] of Object.entries(CITY_ANCHORS)){
+  const safe=SURVEYED_FOUNDING_SITES[city];
+  assert.ok(safe,city+' missing guaranteed founding area');
+  assert.ok(Number.isFinite(safe.x)&&Number.isFinite(safe.z));
+  const distance=Math.hypot(safe.x-anchor.x,safe.z-anchor.z);
+  assert.ok(distance>4&&distance<30,city+' survey must be near, but not atop, the mountain marker');
+ }
 });
