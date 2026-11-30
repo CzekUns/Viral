@@ -182,6 +182,7 @@ import {CITY_TILE} from './city-builder.js';
 import {installWorldGrid} from './world-grid.js?v=subtle-grid-v1';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-art-v2-crisp';
 import {HOUSE_STYLES,HOUSE_LABELS,loadHouseAtlas,makeHouseSprite,safeHouseStyle} from './house-sprites.js?v=houses-highangle-256-20261130';
+import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
@@ -829,24 +830,38 @@ async function showHouseComparison(){
  if(!atlas||!hero){flash('Le immagini delle case non sono disponibili');return}
  const base=hero.p.clone(),group=new THREE.Group();
  group.name='Confronto 2D: Alexandria, Lindblum, Burmecia';
- const positions=[[-.47,.48],[0,.48],[.47,.48]];
+ // Screen-aligned showroom: world XZ offsets made three houses appear
+ // diagonally scattered on the player's oblique camera (user screenshot).
+ // First set the camera, THEN extract its true local horizontal right axis.
+ cameraFollowsHero=false;
+ const facing=orbitVector();
+ const foreground=new THREE.Vector3(-facing.x,0,-facing.z).normalize();
+ const showcaseCenter=new THREE.Vector3(
+  base.x+foreground.x*.48,base.y,base.z+foreground.z*.48
+ );
+ const floor=onGround(showcaseCenter.x,showcaseCenter.z);
+ const baseline=(floor?.y??base.y)+.035;
+ view.target.set(showcaseCenter.x,baseline+.16,showcaseCenter.z);
+ view.span=1.35;setCamera();
+ camera.updateMatrixWorld(true);
+ const right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);
+ const positions=screenAlignedHousePositions(
+  {x:showcaseCenter.x,y:baseline,z:showcaseCenter.z},right,
+  {spacing:.40,count:HOUSE_STYLES.length}
+ );
  HOUSE_STYLES.forEach((style,index)=>{
-  const [dx,dz]=positions[index],x=base.x+dx,z=base.z+dz;
-  const ground=onGround(x,z);
+  const point=positions[index];
   const sprite=makeHouseSprite(THREE,atlas.textures[style],.29,.31);
-  sprite.position.set(x,(ground?.y??base.y)+.035,z);
-  // Demo must remain visible even if the GLB surface falls slightly in
-  // front of its base; only actual built houses use normal depth testing.
+  sprite.position.set(point.x,point.y,point.z);
+  // Comparison is a virtual tabletop, not buildings placed on Gaia:
+  // its three feet are anchored at the same altitude for a level row.
   sprite.material.depthTest=false;
   sprite.userData.city=style;
   group.add(sprite);
  });
  demoHouseGroup=group;scene.add(group);
- cameraFollowsHero=false;
- view.target.set(base.x,base.y+.2,base.z+.55);
- view.span=1.55;setCamera();
  updateHUD();
- flash('Confronto: Alexandria · Lindblum · Burmecia (sinistra → destra)');
+ flash('Case allineate: Alexandria · Lindblum · Burmecia (sinistra → destra)');
 }
 for(const button of document.querySelectorAll('[data-house-style]')){
  button.onclick=()=>{
