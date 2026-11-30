@@ -83,5 +83,5 @@ test('house visuals are compact and characters remain readable on phone',()=>{
  assert.match(html,/UNIT_WORLD_HEIGHT=\.083/);
  assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[style\],\.29,\.31\)/);
  assert.match(builder,/ww\*\.88,ww\*\.95/);
- assert.match(html,/view\.span=1\.55;setCamera\(\)/);
+ assert.match(html,/view\.span=1\.35;setCamera\(\)/);
 });
