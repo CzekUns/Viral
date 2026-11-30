@@ -35,6 +35,8 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
  const opacity={value:fixedOpacity??0},tileUniform={value:tile};
  const offset={value:new THREE.Vector2(origin.x,origin.z)};
  const instances=new Set(),mutations=[];
+ const ownedMap={value:null},ownedOrigin={value:new THREE.Vector2(0,0)},ownedSize={value:new THREE.Vector2(1,1)},ownedEnabled={value:0};
+ let lastVillage=null,lastDistrictCount=-1;
  for(const object of meshes){
   if(!object?.isMesh)continue;
   const materials=Array.isArray(object.material)?object.material:[object.material];
@@ -48,6 +50,8 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
     shader.uniforms.uGaiaGridOpacity=opacity;
     shader.uniforms.uGaiaGridTile=tileUniform;
     shader.uniforms.uGaiaGridOrigin=offset;
+    shader.uniforms.uGaiaOwnedMap=ownedMap;shader.uniforms.uGaiaOwnedOrigin=ownedOrigin;
+    shader.uniforms.uGaiaOwnedSize=ownedSize;shader.uniforms.uGaiaOwnedEnabled=ownedEnabled;
     // Use model matrix so the grid stays in absolute world space across
     // the scaled and centred original Gaia GLB and its UV islands.
     if(!shader.vertexShader.includes('#include <begin_vertex>')||
@@ -58,10 +62,14 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
         '#include <begin_vertex>\n vGaiaWorldXZ=(modelMatrix*vec4(transformed,1.0)).xz;');
     shader.fragmentShader=shader.fragmentShader
       .replace('void main() {',
-        'uniform float uGaiaGridOpacity;\nuniform float uGaiaGridTile;\nuniform vec2 uGaiaGridOrigin;\nvarying vec2 vGaiaWorldXZ;\nvoid main() {')
+        'uniform float uGaiaGridOpacity;\nuniform float uGaiaGridTile;\nuniform vec2 uGaiaGridOrigin;\nuniform sampler2D uGaiaOwnedMap;\nuniform vec2 uGaiaOwnedOrigin;\nuniform vec2 uGaiaOwnedSize;\nuniform float uGaiaOwnedEnabled;\nvarying vec2 vGaiaWorldXZ;\nvoid main() {')
       .replace('#include <dithering_fragment>',`
-        if(uGaiaGridOpacity>0.0001){
+        if(uGaiaGridOpacity>0.0001 || uGaiaOwnedEnabled>0.5){
           vec2 cell=(vGaiaWorldXZ-uGaiaGridOrigin)/uGaiaGridTile;
+          vec2 local=floor(cell)-uGaiaOwnedOrigin;
+          float owned=0.0;
+          if(uGaiaOwnedEnabled>0.5 && all(greaterThanEqual(local,vec2(0.0))) && all(lessThan(local,uGaiaOwnedSize)))
+            owned=texture2D(uGaiaOwnedMap,(local+0.5)/uGaiaOwnedSize).r;
           vec2 part=fract(cell);
           vec2 edge=min(part,1.0-part);
           vec2 widthPx=max(fwidth(cell)*1.15,vec2(0.0005));
@@ -69,14 +77,14 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
           float gy=1.0-smoothstep(0.0,widthPx.y,edge.y);
           float stroke=max(gx,gy);
           ${checker?`float alternate=mod(floor(cell.x)+floor(cell.y),2.0);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.48),alternate*uGaiaGridOpacity*.32);`:""}
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.48),alternate*uGaiaGridOpacity*.32*(1.0-owned));`:""}
           gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.94,.85,.70),
-            stroke*uGaiaGridOpacity);
+            stroke*mix(uGaiaGridOpacity,.42,owned));
         }
         #include <dithering_fragment>`);
    };
    material.customProgramCacheKey=function(){
-    return (oldKey?oldKey.call(this):'')+'|gaia-world-grid-v2-'+(checker?'checker':'city');
+    return (oldKey?oldKey.call(this):'')+'|gaia-world-grid-v3-'+(checker?'checker':'city');
    };
    material.needsUpdate=true;
    mutations.push({material,previous,oldKey});
@@ -88,7 +96,23 @@ export function installWorldGrid(THREE,meshes,{tile=CITY_TILE,origin=WORLD_GRID_
   origin:offset,
   materialCount:mutations.length,
   setZoom(span){opacity.value=fixedOpacity??gridOpacityForZoom(span)},
+  setVillage(village){
+   const districts=village?.districts||[];
+   if(lastVillage===village&&lastDistrictCount===districts.length)return;
+   lastVillage=village;lastDistrictCount=districts.length;
+   ownedMap.value?.dispose();ownedMap.value=null;ownedEnabled.value=0;
+   if(!districts.length)return;
+   const minX=Math.min(...districts.map(d=>d.x)),minZ=Math.min(...districts.map(d=>d.z));
+   const width=Math.max(...districts.map(d=>d.x+d.w))-minX,height=Math.max(...districts.map(d=>d.z+d.h))-minZ;
+   const data=new Uint8Array(width*height);
+   for(const d of districts)for(let z=0;z<d.h;z++)for(let x=0;x<d.w;x++)if(d.mask[z*d.w+x])data[(d.z-minZ+z)*width+d.x-minX+x]=255;
+   const map=new THREE.DataTexture(data,width,height,THREE.RedFormat,THREE.UnsignedByteType);
+   map.magFilter=map.minFilter=THREE.NearestFilter;map.generateMipmaps=false;map.needsUpdate=true;
+   ownedMap.value=map;ownedOrigin.value.set(Math.round((village.origin.x-origin.x)/tile)+minX,Math.round((village.origin.z-origin.z)/tile)+minZ);
+   ownedSize.value.set(width,height);ownedEnabled.value=1;
+  },
   dispose(){
+   ownedMap.value?.dispose();ownedMap.value=null;ownedEnabled.value=0;
    for(const {material,previous,oldKey} of mutations){
     material.onBeforeCompile=previous;
     material.customProgramCacheKey=oldKey;

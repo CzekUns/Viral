@@ -4,8 +4,8 @@
  */
 import {evaluateBuildingFootprint} from './terrain-zoning.js';
 import {canExpandCity,cityContains,cellFromWorld,CITY_TILE} from './city-builder.js';
-import {snapVillageOrigin,villageCellWorld} from './world-grid.js';
-import {makeHouseSprite,safeHouseStyle} from './house-sprites.js';
+import {snapVillageOrigin,villageCellWorld} from './world-grid.js?v=checker-grid-v3';
+import {makeHouseSprite,safeHouseStyle,houseVariant,applyHouseTexture} from './house-sprites.js?v=burmecia-12-v4';
 
 export const VILLAGE_TILES=16;
 export const VILLAGE_COSTS=Object.freeze({
@@ -153,13 +153,15 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   // The graphic is only a replacement for the HOUSE visual. Building
   // footprint, occupancy, costs and terrain collision remain unchanged.
   // Sprites are always camera-facing, matching Gaia's tactical view.
+  const variantIndex=buildings.filter(b=>b.type==='house').length;
+  const variant=houseVariant(currentHouseStyle,variantIndex,houseTextures);
   const houseSprite=(type==='house'&&houseTextures)?
-   makeHouseSprite(THREE,houseTextures[currentHouseStyle],CITY_TILE*Math.SQRT2*.96):null;
+   makeHouseSprite(THREE,houseTextures[variant],CITY_TILE*Math.SQRT2*.96):null;
   if(houseSprite){
    houseSprite.position.y=0;
    home.add(houseSprite);
   }else{
-   const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.17;
+   const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.075;
    const body=new THREE.Mesh(new THREE.BoxGeometry(ww,bodyHeight,dd),
     type==='warehouse'?material.wood:material.wall);
    body.position.y=bodyHeight/2;home.add(body);
@@ -169,15 +171,15 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   }
   home.position.set(wp.x,type==='house'?(getGround(wp.x,wp.z)?.y??buildingY-.03)+.001:buildingY+.007,wp.z);group.add(home);
   for(let tz=z;tz<z+h;tz++)for(let tx=x;tx<x+w;tx++)occupied.add(key(tx,tz));
-  buildings.push({type,x,z,style:type==='house'?currentHouseStyle:null,sprite:houseSprite});
+  buildings.push({type,x,z,style:type==='house'?currentHouseStyle:null,variant,variantIndex,sprite:houseSprite});
   return {ok:true,message:type==='house'?'Casa costruita':type==='warehouse'?'Magazzino costruito':'Caserma costruita'};
  }
  function setHouseStyle(style){
   currentHouseStyle=safeHouseStyle(style);
   for(const building of buildings){
    if(building.type!=='house'||!building.sprite||!houseTextures)continue;
-   building.sprite.material.map=houseTextures[currentHouseStyle];
-   building.sprite.material.needsUpdate=true;
+   building.variant=houseVariant(currentHouseStyle,building.variantIndex,houseTextures);
+   applyHouseTexture(building.sprite,houseTextures[building.variant]);
    building.style=currentHouseStyle;
   }
  }

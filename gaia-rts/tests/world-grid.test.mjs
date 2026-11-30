@@ -67,10 +67,24 @@ test('one shader edits terrain materials instead of creating any per-tile meshes
  assert.ok(shader.fragmentShader.includes('gl_FragColor.rgb=mix('));
  assert.ok(shader.fragmentShader.includes('mod(floor(cell.x)+floor(cell.y),2.0)'));
  assert.strictEqual(shader.uniforms.uGaiaGridOpacity,grid.opacity);
- assert.ok(material.customProgramCacheKey().includes('gaia-world-grid-v2'));
+ assert.ok(material.customProgramCacheKey().includes('gaia-world-grid-v3'));
  grid.setZoom(9);
  assert.equal(grid.opacity.value,0);
  grid.dispose();
  assert.strictEqual(material.onBeforeCompile,original);
  assert.equal(material.customProgramCacheKey(),'material-basic');
+});
+
+test('city ownership masks checker only on owned cells, with global cell offsets',()=>{
+ class Vector2{constructor(x,y){this.set(x,y)}set(x,y){this.x=x;this.y=y}}
+ class DataTexture{constructor(data,w,h){this.data=data;this.w=w;this.h=h}dispose(){this.disposed=true}}
+ const mat={};const grid=installWorldGrid({Vector2,DataTexture},[{isMesh:true,material:mat}]);
+ const shader={uniforms:{},vertexShader:'void main() {\n#include <begin_vertex>\n}',fragmentShader:'void main() {\n#include <dithering_fragment>\n}'};
+ mat.onBeforeCompile(shader,null);
+ grid.setVillage({origin:{x:-.24,z:.36},districts:[{x:0,z:0,w:2,h:2,mask:[1,0,1,1]}]});
+ assert.deepEqual([...shader.uniforms.uGaiaOwnedMap.value.data],[255,0,255,255]);
+ assert.equal(shader.uniforms.uGaiaOwnedOrigin.value.x,-2);
+ assert.equal(shader.uniforms.uGaiaOwnedOrigin.value.y,3);
+ assert.ok(shader.fragmentShader.includes('alternate*uGaiaGridOpacity*.32*(1.0-owned)'));
+ grid.setVillage(null);assert.equal(shader.uniforms.uGaiaOwnedEnabled.value,0);
 });

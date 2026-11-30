@@ -22,16 +22,11 @@ test('each house is positioned along the CAMERA right axis, never unrotated worl
  assert.deepEqual(pts,[{x:0,y:1,z:-.4},{x:0,y:1,z:0},{x:0,y:1,z:.4}]);
 });
 
-test('actual Gaia preview code uses one height and camera right projected from matrixWorld',()=>{
+test('actual Gaia preview snaps sprites to real ground cell centres',()=>{
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  const from=html.indexOf('async function showHouseComparison()');
- const to=html.indexOf("for(const button of document.querySelectorAll('[data-house-style]'))",from);
- assert.ok(from>0&&to>from);
- const code=html.slice(from,to);
- assert.match(code,/camera\.updateMatrixWorld\(true\)/);
- assert.match(code,/setFromMatrixColumn\(camera\.matrixWorld,0\)/);
- assert.match(code,/screenAlignedHousePositions\(/);
- assert.match(code,/sprite\.position\.set\(point\.x,point\.y,point\.z\)/);
- assert.doesNotMatch(code,/const positions=\[\[-\.47,\.48\]/);
- assert.doesNotMatch(code,/onGround\(x,z\)/);
+ const code=html.slice(from,html.indexOf("for(const button of document.querySelectorAll('[data-house-style]'))",from));
+ assert.match(code,/village\.worldPoint\(/);assert.match(code,/onGround\(wx,wz\)/);
+ assert.match(code,/sprite\.position\.set\(point\.x,point\.y\+\.001,point\.z\)/);
+ assert.match(code,/BURMECIA_VARIANTS/);
 });

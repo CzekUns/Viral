@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES,HOUSE_ATLAS_TILE_PIXELS} from '../house-atlas-preview.js';
-import {HOUSE_STYLES,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
+import {HOUSE_STYLES,BURMECIA_VARIANTS,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
 
 test('three approved houses are embedded as genuine transparent WebP, not placeholders',()=>{
  assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia']);
@@ -50,7 +50,7 @@ test('embedded image can be split into three UV-aligned strips without network r
  class Texture{constructor(){this.offset=new Vec2();this.repeat=new Vec2()}
   clone(){return new Texture()}dispose(){this.disposed=true}}
  class TextureLoader{async loadAsync(src){
-  assert.ok(src.startsWith('data:image/webp;base64,'));
+  assert.ok(src.startsWith('data:image/webp;base64,')||src.endsWith('burmecia-atlas-12.webp'));
   return new Texture();
  }}
  const THREE={TextureLoader,SRGBColorSpace:'srgb',LinearFilter:2,NearestFilter:3};
@@ -64,6 +64,9 @@ test('embedded image can be split into three UV-aligned strips without network r
   assert.equal(item.magFilter,2,'smooth filtering for 256px overhead house illustrations');
  }
  atlas.dispose();
+ assert.equal(BURMECIA_VARIANTS.length,12);
+ assert.equal(houseVariant('burmecia',12,atlas.textures),BURMECIA_VARIANTS[0]);
+ assert.ok(BURMECIA_VARIANTS.every(x=>atlas.textures[x].disposed));
  assert.ok(HOUSE_STYLES.every(x=>atlas.textures[x].disposed));
 });
 
@@ -81,8 +84,15 @@ test('house visuals are compact and characters remain readable on phone',()=>{
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  const builder=readFileSync(new URL('../village-builder.js',import.meta.url),'utf8');
  assert.match(html,/UNIT_WORLD_HEIGHT=\.083/);
- assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[style\],CITY_TILE\*Math\.SQRT2\*\.96\)/);
+ assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[styles\[index\]\],CITY_TILE\*Math\.SQRT2\*\.96\)/);
  assert.match(builder,/house:\{w:1,h:1\}/);
  assert.match(builder,/CITY_TILE\*Math\.SQRT2\*\.96/);
  assert.match(html,/view\.span=1\.35;setCamera\(\)/);
+});
+
+test('Burmecia atlas contains twelve actual 256×320 sprites with alpha',()=>{
+ const b=readFileSync(new URL('../assets/buildings/burmecia-atlas-12.webp',import.meta.url));
+ assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+ assert.equal(b.readUInt32LE(4)+8,b.length);assert.ok((b[20]&16)!==0);
+ assert.equal(b.readUIntLE(24,3)+1,1024);assert.equal(b.readUIntLE(27,3)+1,960);
 });

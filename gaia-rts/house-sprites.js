@@ -6,8 +6,16 @@
 import {HOUSE_ATLAS_URI} from './house-atlas-preview.js?v=houses-highangle-256-20261130';
 export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia']);
 export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia'});
+export const BURMECIA_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'burmecia-'+String(i+1).padStart(2,'0')));
+export const BURMECIA_ATLAS_URL=new URL('./assets/buildings/burmecia-atlas-12.webp',import.meta.url).href;
 export const DEFAULT_HOUSE_STYLE='alexandria';
 export const safeHouseStyle=style=>HOUSE_STYLES.includes(String(style||'').toLowerCase())?String(style).toLowerCase():DEFAULT_HOUSE_STYLE;
+export function houseVariant(style,index,textures){
+ const safe=safeHouseStyle(style);
+ if(safe!=='burmecia')return safe;
+ const key=BURMECIA_VARIANTS[((index%12)+12)%12];
+ return textures?.[key]?key:safe;
+}
 export async function loadHouseAtlas(THREE){
  const base=await new THREE.TextureLoader().loadAsync(HOUSE_ATLAS_URI);
  base.colorSpace=THREE.SRGBColorSpace;
@@ -22,7 +30,28 @@ export async function loadHouseAtlas(THREE){
   tex.needsUpdate=true;
   textures[style]=tex;
  });
- return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose()}};
+ // Keep old regional art as fallback; twelve approved new Burmecia variants are independent.
+ let variants=null;
+ try{
+  variants=await new THREE.TextureLoader().loadAsync(BURMECIA_ATLAS_URL);
+  variants.colorSpace=THREE.SRGBColorSpace;
+  BURMECIA_VARIANTS.forEach((key,i)=>{
+   const tex=variants.clone();tex.repeat.set(1/4,1/3);
+   tex.offset.set((i%4)/4,(2-Math.floor(i/4))/3);
+   tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;
+   tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;
+   tex.userData={...(tex.userData||{}),oneTile:{width:256/232,height:320/232,anchorY:(8+232/(2*Math.sqrt(3)))/320}};
+   textures[key]=tex;
+  });
+ }catch(error){console.warn('Atlante Burmecia non disponibile, uso la casa originale',error)}
+ return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose();variants?.dispose()}};
+}
+export function applyHouseTexture(sprite,texture,width=.12*Math.SQRT2*.96){
+ if(!sprite||!texture)return;
+ const spec=texture.userData?.oneTile;
+ sprite.material.map=texture;sprite.material.needsUpdate=true;
+ sprite.center.set(.5,spec?.anchorY??.20);
+ sprite.scale.set(width*(spec?.width??1),spec?width*spec.height:width,1);
 }
 export function makeHouseSprite(THREE,texture,width=.12*Math.SQRT2*.96,height=width){
  if(!texture)return null;
@@ -31,8 +60,9 @@ export function makeHouseSprite(THREE,texture,width=.12*Math.SQRT2*.96,height=wi
   color:0xffffff,fog:true
  });
  const sprite=new THREE.Sprite(material);
- sprite.center.set(.5,.20);
- sprite.scale.set(width,height,1);
+ const spec=texture.userData?.oneTile;
+ sprite.center.set(.5,spec?.anchorY??.20);
+ sprite.scale.set(width*(spec?.width??1),spec?width*spec.height:height,1);
  sprite.renderOrder=6;
  sprite.userData.houseSpritePreview=true;
  return sprite;
