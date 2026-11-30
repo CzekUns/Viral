@@ -95,8 +95,10 @@ test('founding is a deliberate visible preview, with cancel and confirm before o
 
 test('first-time founding immediately previews surveyed safe land and provides an alternative finder',()=>{
  assert.match(html,/SURVEYED_FOUNDING_SITES/);
- assert.match(html,/const checked=surveyed\?validateVillageSite\(surveyed,onGround,terrainAt\):null/);
- assert.match(html,/const pos=surveyedGround\|\|/);
+ assert.match(html,/SURVEYED_FOUNDING_ALTERNATIVES/);
+ assert.match(html,/const surveyedSites=\[/);
+ assert.match(html,/const checked=validateVillageSite\(candidate,onGround,terrainAt\)/);
+ assert.match(html,/if\(!pos\)\{/);
  assert.match(html,/id="find-foundation"/);
  assert.match(html,/function previewNearbyFounding\(\)/);
  assert.match(html,/if\(current\)previewFoundingAt\(current\)/);
