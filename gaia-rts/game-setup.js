@@ -8,14 +8,27 @@ export const CITY_ANCHORS=Object.freeze({
  Alexandria:{x:-1210,z:-940},
  Burmecia:{x:-1040,z:-675}
 });
-// Terrain locations surveyed against the ORIGINAL 3D FF9 overworld GLB
-// (raw model X/Z, converted with toWorld() at runtime). These are nearby
-// buildable footholds, NOT claimed to be exact canonical city centres.
-// Each passed a 16x16 per-cell height/biome survey with a level 3x3 seed.
+// CORRECTED founding sites from the ORIGINAL GLB's *raw TEXCOORD_0* UVs.
+// Earlier locations were accidentally validated using trimesh.visual.uv,
+// whose V coordinate is INVERTED relative to glTF TEXCOORD_0. In the running
+// browser those points were forests, so no village could be founded.
+// These sites were checked against the embedded texture using RAW GLB UV,
+// the exact convention consumed by Three.js (GLTFLoader sets flipY=false).
+// Coordinates below are ORIGINAL GLB x/z; toWorld handles Three scaling.
+// Buildable cells for a 16x16 village: Lindblum 160, Alexandria 208,
+// Burmecia 244. Surveyed positions are tactical footholds, NOT the canonical
+// centres of the original FFIX cities.
 export const SURVEYED_FOUNDING_SITES=Object.freeze({
- Lindblum:{x:-992.99,z:-852.50},
- Alexandria:{x:-1201.51,z:-948.49},
- Burmecia:{x:-1022.61,z:-670.34}
+ Lindblum:{x:-963.18,z:-797.21},
+ Alexandria:{x:-1175.35,z:-974.65},
+ Burmecia:{x:-1020.48,z:-627.88}
+});
+// Independent second candidates with the same raw-UV validation, for fallback
+// when browser texture representations or alternate player assets differ.
+export const SURVEYED_FOUNDING_ALTERNATIVES=Object.freeze({
+ Lindblum:[{x:-926.97,z:-806.97}],
+ Alexandria:[{x:-1285.00,z:-940.00}],
+ Burmecia:[{x:-986.97,z:-728.03}]
 });
 export const HEROES=Object.freeze([
  {id:'zidane',name:'Gidan',asset:'01_Playable_Characters/Zidane__303117.glb',match:'zidane',anchor:'Lindblum',home:'Lindblum'},
