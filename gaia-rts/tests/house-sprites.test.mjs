@@ -49,7 +49,7 @@ test('embedded image can be split into three UV-aligned strips without network r
   assert.ok(src.startsWith('data:image/webp;base64,'));
   return new Texture();
  }}
- const THREE={TextureLoader,SRGBColorSpace:'srgb',LinearFilter:2};
+ const THREE={TextureLoader,SRGBColorSpace:'srgb',LinearFilter:2,NearestFilter:3};
  const atlas=await loadHouseAtlas(THREE);
  for(let i=0;i<HOUSE_STYLES.length;i++){
   const item=atlas.textures[HOUSE_STYLES[i]];
@@ -57,6 +57,7 @@ test('embedded image can be split into three UV-aligned strips without network r
   assert.ok(Math.abs(item.repeat.x-1/3)<1e-9);
   assert.ok(Math.abs(item.offset.x-i/3)<1e-9);
   assert.equal(item.colorSpace,'srgb');
+  assert.equal(item.magFilter,3,'nearest-neighbour enlargement avoids blurry 72px WebP interpolation');
  }
  atlas.dispose();
  assert.ok(HOUSE_STYLES.every(x=>atlas.textures[x].disposed));
@@ -70,4 +71,13 @@ test('main game exposes pre-founding comparison and three switchable city styles
  assert.match(html,/houseTextures:houseAtlas\?\.textures\|\|null,houseStyle/);
  assert.match(html,/cityBuilder\?\.setHouseStyle\(houseStyle\)/);
  assert.match(html,/function clearHousePreview\(\)/);
+});
+
+test('house visuals are compact and characters remain readable on phone',()=>{
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ const builder=readFileSync(new URL('../village-builder.js',import.meta.url),'utf8');
+ assert.match(html,/UNIT_WORLD_HEIGHT=\.083/);
+ assert.match(html,/makeHouseSprite\(THREE,atlas\.textures\[style\],\.29,\.31\)/);
+ assert.match(builder,/ww\*\.88,ww\*\.95/);
+ assert.match(html,/view\.span=1\.55;setCamera\(\)/);
 });
