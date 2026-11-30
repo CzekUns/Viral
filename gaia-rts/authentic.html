@@ -172,6 +172,7 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
+import {installWorldGrid} from './world-grid.js?v=subtle-grid-v1';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=village-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from './game-setup.js?v=raw-uv-20261130-v3';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
@@ -192,7 +193,7 @@ const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
 let cityBuilder=null,activeBuild=null,pendingVillage=null,hero=null,chosenHero=null,assetReady=false,gameStarted=false;
 let joystick={x:0,y:0},neutralModels=new Map(),startingGame=false,manualPause=false;
-let cameraFollowsHero=true,sevenControls=null;
+let cameraFollowsHero=true,sevenControls=null,worldGrid=null;
 let mapInfo={originalCenter:new THREE.Vector3(),scale:1},surfaceCells=new Map(),surfaceTris=[],surfaceBounds=null;const surfaceStep=10;
 const surfaceTexturePixels=new WeakMap();
 let pointerId=null,pointers=new Map(),started=null,moved=false,pinchDist=0,noticeUntil=0,last=performance.now(),unitID=0;
@@ -210,6 +211,7 @@ function setCamera(){
  const aspect=Math.max(.2,innerWidth/Math.max(innerHeight,1));
  camera.left=-view.span*aspect/2;camera.right=view.span*aspect/2;
  camera.top=view.span/2;camera.bottom=-view.span/2;camera.updateProjectionMatrix();
+ worldGrid?.setZoom(view.span);
 }
 function focusSquad(){
  if(!hero){flash('Scegli prima il tuo eroe');return}
@@ -218,6 +220,7 @@ function focusSquad(){
  flash('Telecamera centrata su '+(chosenHero?.name||'eroe'));
 }
 function fitWorld(gltf){
+ if(worldGrid){worldGrid.dispose();worldGrid=null}
  if(world)scene.remove(world);world=gltf.scene;
  world.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(world);
  if(bounds.isEmpty())throw Error('Il GLB non contiene una mappa 3D');
@@ -234,6 +237,15 @@ function fitWorld(gltf){
  }});
  if(!landMeshes.length)throw Error('Il GLB non contiene la superficie Terrain: usare la mappa originale FF9.');
  buildSurfaceIndex();
+ // Original FF9 geometry remains unchanged. Add a single, translucent
+ // procedural world-space 0.12-unit grid to surface materials only.
+ // The same absolute grid is used for all founded and expanded districts.
+ const griddedSurfaces=worldMeshes.filter(o=>{
+  const names=(o.name+' '+(Array.isArray(o.material)?
+   o.material.map(m=>m?.name||'').join(' '):o.material?.name||'')).toLowerCase();
+  return /terrain|beach|sea|water/.test(names);
+ });
+ worldGrid=installWorldGrid(THREE,griddedSurfaces,{tile:CITY_TILE});
  view.target.set(0,8,0);view.span=45;scene.fog.near=5000;scene.fog.far=9500;
  if(scene.getObjectByName('water'))scene.remove(scene.getObjectByName('water'));
  // Original GLB already contains textured sea and islands. Do not overlay synthetic water.
