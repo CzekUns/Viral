@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES} from '../house-atlas-preview.js';
+import {HOUSE_STYLES,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
+
+test('three approved houses are embedded as genuine transparent WebP, not placeholders',()=>{
+ assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia']);
+ assert.deepEqual(HOUSE_ATLAS_NAMES,HOUSE_STYLES);
+ const b64=HOUSE_ATLAS_URI.split(',')[1];
+ const bytes=Buffer.from(b64,'base64');
+ assert.equal(bytes.subarray(0,4).toString(),'RIFF');
+ assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+ assert.equal(bytes.readUInt32LE(4)+8,bytes.length);
+ assert.ok(bytes.length>5000&&bytes.length<30000);
+ // VP8X canvas width/height (3 bytes, little-endian, stored as size-1).
+ assert.equal(bytes.subarray(12,16).toString(),'VP8X');
+ const width=bytes[24]+(bytes[25]<<8)+(bytes[26]<<16)+1;
+ const height=bytes[27]+(bytes[28]<<8)+(bytes[29]<<16)+1;
+ assert.equal(width,216);
+ assert.equal(height,72);
+ assert.ok((bytes[20]&0x10)!==0,'expect WebP alpha channel for overlay');
+});
+
+test('regional styles are safe and the actual renderer remains a 2D Sprite',()=>{
+ assert.equal(safeHouseStyle('BURMECIA'),'burmecia');
+ assert.equal(safeHouseStyle('Lindblum'),'lindblum');
+ assert.equal(safeHouseStyle('n/a'),'alexandria');
+ class Material{constructor(props){Object.assign(this,props)}}
+ class Sprite{constructor(mat){this.material=mat;this.userData={};
+  this.center={set:(x,y)=>{this.pivot=[x,y]}};
+  this.scale={set:(x,y,z)=>{this.size=[x,y,z]}};
+ }}
+ const sprite=makeHouseSprite({SpriteMaterial:Material,Sprite}, {id:'texture'},.42,.44);
+ assert.deepEqual(sprite.size,[.42,.44,1]);
+ assert.deepEqual(sprite.pivot,[.5,0],'house is anchored at feet/ground');
+ assert.equal(sprite.material.transparent,true);
+ assert.equal(sprite.material.depthWrite,false);
+ assert.equal(sprite.material.map.id,'texture');
+ assert.equal(sprite.renderOrder,6);
+ assert.equal(makeHouseSprite({SpriteMaterial:Material,Sprite},null),null);
+});
+
+test('embedded image can be split into three UV-aligned strips without network requests',async()=>{
+ class Vec2{constructor(){this.x=0;this.y=0}set(x,y){this.x=x;this.y=y}}
+ class Texture{constructor(){this.offset=new Vec2();this.repeat=new Vec2()}
+  clone(){return new Texture()}dispose(){this.disposed=true}}
+ class TextureLoader{async loadAsync(src){
+  assert.ok(src.startsWith('data:image/webp;base64,'));
+  return new Texture();
+ }}
+ const THREE={TextureLoader,SRGBColorSpace:'srgb',LinearFilter:2};
+ const atlas=await loadHouseAtlas(THREE);
+ for(let i=0;i<HOUSE_STYLES.length;i++){
+  const item=atlas.textures[HOUSE_STYLES[i]];
+  assert.ok(item);
+  assert.ok(Math.abs(item.repeat.x-1/3)<1e-9);
+  assert.ok(Math.abs(item.offset.x-i/3)<1e-9);
+  assert.equal(item.colorSpace,'srgb');
+ }
+ atlas.dispose();
+ assert.ok(HOUSE_STYLES.every(x=>atlas.textures[x].disposed));
+});
+
+test('main game exposes pre-founding comparison and three switchable city styles',()=>{
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ assert.match(html,/data-house-preview="all"/);
+ for(const city of HOUSE_STYLES)assert.match(html,new RegExp('data-house-style="'+city+'"'));
+ assert.match(html,/function showHouseComparison\(\)/);
+ assert.match(html,/houseTextures:houseAtlas\?\.textures\|\|null,houseStyle/);
+ assert.match(html,/cityBuilder\?\.setHouseStyle\(houseStyle\)/);
+ assert.match(html,/function clearHousePreview\(\)/);
+});
