@@ -3,6 +3,7 @@
  * designated off-city resource sites. World model/texture stays untouched.
  * Each district uses one transparent plane + one grid helper, not 4096 meshes.
  */
+import {evaluateBuildingFootprint} from './terrain-zoning.js';
 export const CITY_TILE=.12, BASE_TILES=64, EXPANSION_TILES=16;
 export const CITY_BUILDINGS={
  house:{w:5,h:5,cost:20,name:'Casa'},
@@ -38,7 +39,11 @@ export const cellFromWorld=(x,z,origin,tile=CITY_TILE)=>({
  x:Math.floor((x-origin.x)/tile),
  z:Math.floor((z-origin.z)/tile)
 });
-export function createGaiaCityBuilder({THREE,scene,center,getGround,onChange=()=>{},saveKey='gaia-rts-city-lindblum-v1'}){
+export function createGaiaCityBuilder({THREE,scene,center,getGround,terrainAt=null,onChange=()=>{},saveKey='gaia-rts-city-lindblum-v1'}){
+ const classify=terrainAt||((x,z)=>getGround(x,z)?
+  {kind:'pianura',buildable:true,reason:''}:
+  {kind:'mare',buildable:false,reason:'Mare non edificabile'});
+
  const base={x:0,z:0,w:BASE_TILES,h:BASE_TILES};
  const half=BASE_TILES*CITY_TILE*.5;
  const origin={x:center.x-half,z:center.z-half};
@@ -150,7 +155,9 @@ export function createGaiaCityBuilder({THREE,scene,center,getGround,onChange=()=
   ].find(({x,z})=>{
    if(!canExpandCity(districts,x,z))return false;
    const p=worldPoint(x+7,z+7);
-   return !!getGround(p.x,p.z);
+   if(!getGround(p.x,p.z))return false;
+   // The preview may only advertise plots that are actually available.
+   return evaluateBuildingFootprint(classify,origin,CITY_TILE,x,z,16,16).ok;
   });
   if(!proposed)return;
   const size=16*CITY_TILE;
@@ -345,6 +352,8 @@ export function createGaiaCityBuilder({THREE,scene,center,getGround,onChange=()=
     const wp=worldPoint(t.x,t.z);return !!getGround(wp.x,wp.z)
    });
    if(land.length<3)return {ok:false,message:'Questo lotto è sopra il mare o non ha terreno disponibile'};
+   const zone=evaluateBuildingFootprint(classify,origin,CITY_TILE,x,z,16,16);
+   if(!zone.ok)return {ok:false,message:'Non edificabile: '+zone.reason};
    const d={x,z,w:16,h:16};districts.push(d);makePlot(d);drawExpansionPreview();save();onChange();
    return {ok:true,message:'Nuovo quartiere 16×16 aggiunto',cost:costs.expansion};
   }
@@ -357,6 +366,18 @@ export function createGaiaCityBuilder({THREE,scene,center,getGround,onChange=()=
   if(!def?.w)return {ok:false,message:'Tipo non valido'};
   // Tap defines the building centre, so a house is never placed offscreen.
   const x=cell.x-Math.floor(def.w/2),z=cell.z-Math.floor(def.h/2);
+  // The initial 64×64 city is a pre-prepared flat settlement.
+  // New districts must remain suitable in the original, unmodified Gaia.
+  const touchesExpansion=(()=>{
+   for(let row=z;row<z+def.h;row++)for(let col=x;col<x+def.w;col++){
+    if(col<0||col>=BASE_TILES||row<0||row>=BASE_TILES)return true;
+   }
+   return false;
+  })();
+  if(touchesExpansion){
+   const zone=evaluateBuildingFootprint(classify,origin,CITY_TILE,x,z,def.w,def.h);
+   if(!zone.ok)return {ok:false,message:'Non edificabile: '+zone.reason};
+  }
   const result=addBuilding(type,x,z);
   if(result.ok){save();onChange()}
   return result;
