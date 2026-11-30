@@ -471,7 +471,7 @@ function findVillageNearPlayer(){
    // Cheap guard on corners before checking the full 256 tiles.
    const half=16*CITY_TILE*.46;
    const candidates=[[x,z],[x+half,z+half],[x-half,z-half],[x+half,z-half],[x-half,z+half]];
-   if(candidates.some(([px,pz])=>!terrainAt(px,pz).buildable))continue;
+   if(candidates.filter(([px,pz])=>terrainAt(px,pz).buildable).length<2)continue;
    const valid=validateVillageSite({x,z},onGround,terrainAt);
    if(valid.ok)return {x,z,y:valid.height};
   }
@@ -488,8 +488,8 @@ function foundVillage(){
  cityBuilder=result;
  // Keep the new village in camera view by placing the founder on its actual
  // surveyed flat tile instead of snapping the camera back to a distant NPC.
- const landing=result.floorAt(position.x,position.z);
- if(landing){hero.p.copy(landing);hero.g.position.copy(landing)}
+ const landing=result.center;
+ hero.p.copy(landing);hero.g.position.copy(landing);
  updateHUD();
  view.target.copy(result.center);view.span=2.9;setCamera();
  flash('Villaggio 16×16 fondato! Nessun edificio iniziale. Espandilo dal MOD.');
@@ -498,7 +498,7 @@ function updateHUD(){
  $('gold').textContent=Math.floor(gold);
  $('hero-name').textContent=chosenHero?.name||'—';
  $('count').textContent=units.filter(u=>u.role==='neutral'&&u.hp>0).length;
- $('towns').textContent=cityBuilder?.tileCount||0;
+ $('towns').textContent=cityBuilder?.buildableTileCount||0;
  for(const button of document.querySelectorAll('[data-action]')){
   const action=button.dataset.action;
   if(['house','warehouse','barracks','expansion','lumber','mine'].includes(action))
