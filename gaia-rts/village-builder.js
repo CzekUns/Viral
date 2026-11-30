@@ -5,6 +5,7 @@
 import {evaluateBuildingFootprint} from './terrain-zoning.js';
 import {canExpandCity,cityContains,cellFromWorld,CITY_TILE} from './city-builder.js';
 import {snapVillageOrigin,villageCellWorld} from './world-grid.js';
+import {makeHouseSprite,safeHouseStyle} from './house-sprites.js';
 
 export const VILLAGE_TILES=16;
 export const VILLAGE_COSTS=Object.freeze({
@@ -74,7 +75,8 @@ export function validateVillageSite(center,getGround,terrainAt,{tiles=VILLAGE_TI
  return {ok:true,origin,height:heights[seed.z*tiles+seed.x],
   mask,heights,corners,validCount,firstCell:seed};
 }
-export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio',preview=false}){
+export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio',preview=false,houseTextures=null,houseStyle='alexandria'}){
+ let currentHouseStyle=safeHouseStyle(houseStyle);
  const initial=validateVillageSite(center,getGround,terrainAt);
  if(!initial.ok)return {ok:false,...initial};
  const {origin}=initial;
@@ -159,17 +161,36 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   }
   const buildingY=Math.max(...foundationHeights);
   const home=new THREE.Group(),ww=w*CITY_TILE*.86,dd=h*CITY_TILE*.86;
-  const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.17;
-  const body=new THREE.Mesh(new THREE.BoxGeometry(ww,bodyHeight,dd),
-   type==='warehouse'?material.wood:material.wall);
-  body.position.y=bodyHeight/2;home.add(body);
-  const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(ww,dd)*.7,bodyHeight*.75,4),
-   type==='barracks'?material.military:material.roof);
-  roof.rotation.y=Math.PI/4;roof.position.y=bodyHeight*1.23;home.add(roof);
-  home.position.set(wp.x,buildingY,wp.z);group.add(home);
+  // The graphic is only a replacement for the HOUSE visual. Building
+  // footprint, occupancy, costs and terrain collision remain unchanged.
+  // Sprites are always camera-facing, matching Gaia's tactical view.
+  const houseSprite=(type==='house'&&houseTextures)?
+   makeHouseSprite(THREE,houseTextures[currentHouseStyle],ww*1.42,ww*1.47):null;
+  if(houseSprite){
+   houseSprite.position.y=.01;
+   home.add(houseSprite);
+  }else{
+   const bodyHeight=type==='barracks'?.27:type==='warehouse'?.19:.17;
+   const body=new THREE.Mesh(new THREE.BoxGeometry(ww,bodyHeight,dd),
+    type==='warehouse'?material.wood:material.wall);
+   body.position.y=bodyHeight/2;home.add(body);
+   const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(ww,dd)*.7,bodyHeight*.75,4),
+    type==='barracks'?material.military:material.roof);
+   roof.rotation.y=Math.PI/4;roof.position.y=bodyHeight*1.23;home.add(roof);
+  }
+  home.position.set(wp.x,buildingY+.007,wp.z);group.add(home);
   for(let tz=z;tz<z+h;tz++)for(let tx=x;tx<x+w;tx++)occupied.add(key(tx,tz));
-  buildings.push({type,x,z});
+  buildings.push({type,x,z,style:type==='house'?currentHouseStyle:null,sprite:houseSprite});
   return {ok:true,message:type==='house'?'Casa costruita':type==='warehouse'?'Magazzino costruito':'Caserma costruita'};
+ }
+ function setHouseStyle(style){
+  currentHouseStyle=safeHouseStyle(style);
+  for(const building of buildings){
+   if(building.type!=='house'||!building.sprite||!houseTextures)continue;
+   building.sprite.material.map=houseTextures[currentHouseStyle];
+   building.sprite.material.needsUpdate=true;
+   building.style=currentHouseStyle;
+  }
  }
  function expandAt(world){
   const c=cellFromWorld(world.x,world.z,origin);
@@ -224,7 +245,7 @@ export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='
   material.field.opacity=on?.24:.45;
   material.ext.opacity=on?.20:.36;
  };
- return {ok:true,group,origin,districts,buildings,resources,click,floorAt,worldPoint,dispose,setPreview,
+ return {ok:true,group,origin,districts,buildings,resources,click,floorAt,worldPoint,dispose,setPreview,setHouseStyle,
   get tileCount(){return districts.reduce((n,d)=>n+d.w*d.h,0)},
   get buildableTileCount(){return districts.reduce((n,d)=>n+d.mask.reduce((a,b)=>a+b,0),0)},
   get center(){
