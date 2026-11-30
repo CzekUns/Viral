@@ -579,6 +579,13 @@ function nearUnitOnScreen(x,y,side){
 function tap(x,y){
  if(!gameStarted||paused||!hero)return;
  const p=pickGround(x,y);
+ // Seven Kingdoms semantics: MOD is held while interacting with the map.
+ // MOD + touch is an alternative order, never the game-options menu.
+ if(sevenControls?.isModHeld()){
+  if(activeBuild){activeBuild=null;updateHUD();flash('Costruzione annullata con MOD');return}
+  if(p&&hero){hero.manualGoal=p.clone();cameraFollowsHero=true;
+   flash('Ordine di movimento impartito a '+chosenHero.name);return}
+ }
  if(activeBuild){
   if(!cityBuilder){flash('Fonda prima un villaggio dal MOD');return}
   const cost=VILLAGE_COSTS[activeBuild]??0;
@@ -590,7 +597,7 @@ function tap(x,y){
  }
  const npc=nearUnitOnScreen(x,y,0);
  if(npc){flash((npc.npcName||'Abitante')+' · neutrale di '+(npc.home||'Gaia'));return}
- if(p)flash('Terreno: '+terrainAt(p.x,p.z).kind+' · muoviti con la levetta');
+ if(p)flash('Terreno: '+terrainAt(p.x,p.z).kind+' · MOD + tocco per muovere l’eroe');
 }
 function zoom(d){view.span=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,view.span*d));setCamera()}
 $('viewport').addEventListener('pointerdown',e=>{$('viewport').setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){pointerId=e.pointerId;started={x:e.clientX,y:e.clientY};moved=false}});
@@ -755,13 +762,14 @@ async function restore(){
 }
 function tick(dt){
  if(!gameStarted||!ready||paused||!hero)return;
- // The analog stick is relative to the camera orientation, as in GAM.
+ // Seven Kingdoms: stick alone pans Gaia; holding MOD turns stick into hero movement.
  const axisX=joystick.x+(keys.has('d')||keys.has('arrowright')?1:0)-
   (keys.has('a')||keys.has('arrowleft')?1:0);
  const axisY=joystick.y+(keys.has('s')||keys.has('arrowdown')?1:0)-
   (keys.has('w')||keys.has('arrowup')?1:0);
  let moving=false,distance=0;
  if(Math.hypot(axisX,axisY)>.08){
+  hero.manualGoal=null;
   const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);
   const forward=camera.getWorldDirection(new THREE.Vector3());
   right.y=0;forward.y=0;right.normalize();forward.normalize();
@@ -775,6 +783,27 @@ function tick(dt){
     hero.p.copy(ground);hero.g.position.copy(ground);
     hero.model.rotation.y=headingForMotion(move.x,move.z);
     moving=true;distance=Math.hypot(move.x,move.z);
+   }
+  }
+ }
+ // Alternative Seven Kingdoms MOD + terrain touch command: direct move order
+ // with terrain-aware collision and no expensive coarse-world A* path.
+ if(!moving&&hero.manualGoal){
+  const goal=hero.manualGoal;
+  const dx=goal.x-hero.p.x,dz=goal.z-hero.p.z;
+  const remaining=Math.hypot(dx,dz);
+  if(remaining<.045){hero.manualGoal=null}
+  else{
+   const step=Math.min(hero.speed*dt,remaining);
+   const nx=hero.p.x+dx/remaining*step,nz=hero.p.z+dz/remaining*step;
+   const ground=cityBuilder?.floorAt(nx,nz)||onGround(nx,nz);
+   const info=getSurface(nx,nz,true);
+   if(ground&&info&&info.slope<58&&Math.abs(ground.y-hero.p.y)<.08){
+    hero.p.copy(ground);hero.g.position.copy(ground);
+    hero.model.rotation.y=headingForMotion(dx,dz);
+    moving=true;distance=step;
+   }else{
+    hero.manualGoal=null;flash('Percorso bloccato da mare, roccia o dislivello');
    }
   }
  }
