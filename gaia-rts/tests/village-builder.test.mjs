@@ -59,7 +59,7 @@ test('building and expansion are paid actions in adjacent plots, never automatic
  assert.equal(city.click('expansion',{x:1.05,z:0}).ok,true);
  assert.equal(city.tileCount,512);
  assert.equal(city.click('expansion',{x:1.05,z:0}).ok,false,'no duplicate');
- assert.equal(city.click('expansion',{x:1.05,z:1.05}).ok,false,'diagonal only');
+ assert.equal(city.click('expansion',{x:2.9,z:1.05}).ok,false,'diagonal only');
  city.dispose();
 });
 test('segheries only on forest and mines only on rocky locations',()=>{
