@@ -197,7 +197,7 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
-import {chooseVillageTerrace,gradeTriangle} from './terrain-grading.js?v=strong-grading-v4';
+import {chooseVillageTerrace,gradeTriangle,gradingTerrainSample,classifiedGradedTerrain} from './terrain-grading.js?v=terrain-context-v5';
 import {orthographicDepthRange} from './camera-depth.js?v=terrain-clip-v1';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=broad-terraces-v7';
@@ -356,20 +356,20 @@ function originalObjectFootprints(){
 function prepareVillageTerrain(spawn,maxTiles=64){
  const objectBoxes=originalObjectFootprints().filter(b=>b.x0<=spawn.x+15&&b.x1>=spawn.x-15&&b.z0<=spawn.z+15&&b.z1>=spawn.z-15);
  const seaLevel=(1.6-mapInfo.originalCenter.y)*mapInfo.scale;
- const cache=new Map();
+ const cache=new Map(),rawCache=new Map();
+ function raw(x,z){
+  const key=x.toFixed(5)+':'+z.toFixed(5);
+  if(!rawCache.has(key))rawCache.set(key,getSurface(x,z,true));
+  return rawCache.get(key);
+ }
  function sample(x,z){
   const key=x.toFixed(5)+':'+z.toFixed(5);
-  if(cache.has(key))return cache.get(key);
-  const surface=getSurface(x,z,true);
-  // Only mild textured plains may be graded. Rock, woods, snow, shores,
-  // water and original objects are not converted into construction land.
-  const result=surface&&surface.height>seaLevel+.35?
-   {...surface,kind:classifyGaiaTerrain({...surface,slope:0}).kind}:null;
-  cache.set(key,result);return result;
+  if(!cache.has(key))cache.set(key,gradingTerrainSample(x,z,raw,seaLevel));
+  return cache.get(key);
  }
  const patch=chooseVillageTerrace(spawn,sample,{tile:CITY_TILE,maxTiles,blocked:(x0,z0,x1,z1)=>
   objectBoxes.some(b=>b.x0<=x1+.12&&b.x1>=x0-.12&&b.z0<=z1+.12&&b.z1>=z0-.12)});
- if(!patch)return null;
+ if(!patch){console.info('Gaia terrain terrace: no eligible site',{maxTiles});return null;}
  // Rebuild the actual local terrain triangles with identical UVs and XZ.
  // The GLB on disk is unchanged, and there is no secondary floating plane.
  for(const mesh of landMeshes){
@@ -409,8 +409,10 @@ function prepareVillageTerrain(spawn,maxTiles=64){
  // A prepared terrace is accepted only if the real post-grading grid has
  // a useful contiguous village. Revert if geometry did not improve enough.
  const tiles=patch.tiles;
+ preparedTerrace=patch;
  const result=validateVillageSite(patch,onGround,terrainAt,{tiles});
  if(!result.ok||result.validCount<tiles*tiles*.50){
+  console.info('Gaia terrain terrace: validation rejected',{tiles,valid:result.validCount||0,reason:result.reason});
   restoreOriginalTerrain();
   return tiles>16?prepareVillageTerrain(spawn,tiles-16):null;
  }
@@ -525,7 +527,7 @@ function terrainAt(x,z){
  // below their real waterline rather than allowing submarine settlements.
  const seaLevel=(1.6-mapInfo.originalCenter.y)*mapInfo.scale;
  if(sample.height<=seaLevel)return classifyGaiaTerrain({material:'sea'});
- return classifyGaiaTerrain(sample);
+ return classifiedGradedTerrain(x,z,sample,preparedTerrace);
 }
 function nearGround(x,z,maxRadius=35){
  let p=cityBuilder?.floorAt(x,z)||onGround(x,z);if(p)return p;
@@ -824,7 +826,11 @@ async function startHeroGame(id){
   if(terrace){
    const updated=actorGround(pos.x,pos.z);
    if(updated&&canSpawnWalk(updated.x,updated.z,updated))pos=updated;
-   else{restoreOriginalTerrain();pos=onGround(pos.x,pos.z)}
+   else{
+    const alternate=landmark.bounds?findOriginalCitySpawn(landmark.bounds,onGround,terrainAt,canSpawnWalk):findCitySideSpawn(landmark.p,onGround,terrainAt,canSpawnWalk);
+    if(alternate&&Math.hypot(alternate.x-terrace.x,alternate.z-terrace.z)<=6.5)pos=new THREE.Vector3(alternate.x,alternate.y,alternate.z);
+    else{console.info('Gaia terrain terrace: spawn rejected');restoreOriginalTerrain();pos=onGround(pos.x,pos.z)}
+   }
   }
   const actor=newUnit(pos.x,pos.z,1,0,model,pos);
   if(!actor)throw Error('Impossibile creare il personaggio 3D');

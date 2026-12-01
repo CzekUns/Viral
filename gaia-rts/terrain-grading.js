@@ -1,6 +1,7 @@
 /* Limited local grading: one continuous textured ground mesh for display,
  * picking, actors and construction. All dimensions are in Gaia world units.
  */
+import {classifyGaiaTerrain} from './terrain-zoning.js';
 export const TERRACE_SIZES=Object.freeze([64,48,32,16]);
 export const GRADE_MAX_DELTA=8;
 const BLEND=6;
@@ -16,7 +17,7 @@ export function gradedHeight(x,y,z,p){
 }
 // Smoothly blend around protected holes instead of rejecting an entire site
 // because one forest, cliff, or original building intersects its perimeter.
-function gradingMask(x,z,p){
+export function gradingMask(x,z,p){
  if(!p.mask)return 1;
  const {data,x0,z0,step,n}=p.mask;
  const fx=(x-x0)/step,fz=(z-z0)/step;
@@ -24,6 +25,36 @@ function gradingMask(x,z,p){
  const i=Math.min(n-2,Math.floor(fx)),j=Math.min(n-2,Math.floor(fz)),u=fx-i,v=fz-j;
  const t=(dx,dz)=>data[(j+dz)*n+i+dx];
  return (t(0,0)*(1-u)+t(1,0)*u)*(1-v)+(t(0,1)*(1-u)+t(1,1)*u)*v;
+}
+// The original diffuse atlas is not a land-use map: olive grass has many
+// pixels classified as forest or rock. Grade those only when local terrain
+// context contains grass. Water, beach, snow and actual object footprints
+// are still protected, as are steep slopes and excessive relief.
+export function gradingTerrainSample(x,z,readSurface,seaLevel){
+ const s=readSurface(x,z);
+ if(!s||s.height<=seaLevel+.35)return null;
+ const kind=classifyGaiaTerrain({...s,slope:0}).kind;
+ if(kind==='pianura')return {...s,kind};
+ if(!['foresta','roccia'].includes(kind))return {...s,kind};
+ let plain=0;
+ for(const r of [.48,.96,1.44])for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]]){
+  const q=readSurface(x+dx,z+dz);
+  if(q&&q.height>seaLevel+.35&&Math.abs(q.height-s.height)<=2.4&&
+     classifyGaiaTerrain({...q,slope:0}).kind==='pianura')plain++;
+  if(plain>=2)return {...s,kind:'pianura'};
+ }
+ return {...s,kind};
+}
+// Zoning follows the actual flattened core, never a floating mask. The same
+// eligibility mask used to deform geometry must be fully active at the point.
+export function classifiedGradedTerrain(x,z,s,p){
+ const original=classifyGaiaTerrain(s);
+ if(!p||!s||terraceWeight(x,z,p)<.999||gradingMask(x,z,p)<.999||
+    Math.abs(s.height-p.y)>.035||s.slope>22)return original;
+ const baseKind=classifyGaiaTerrain({...s,slope:0}).kind;
+ if(['pianura','foresta','roccia'].includes(baseKind))
+  return {kind:'pianura',buildable:true,reason:''};
+ return original;
 }
 const permitted=s=>s&&Number.isFinite(s.height)&&s.slope<=MAX_GRADABLE_SLOPE&&s.kind==='pianura';
 function largestComponent(mask,n){

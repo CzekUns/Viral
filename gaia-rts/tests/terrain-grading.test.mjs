@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chooseVillageTerrace,gradeTriangle,gradedHeight,terraceWeight,GRADE_MAX_DELTA} from '../terrain-grading.js';
+import {chooseVillageTerrace,gradeTriangle,gradedHeight,terraceWeight,GRADE_MAX_DELTA,gradingTerrainSample,classifiedGradedTerrain} from '../terrain-grading.js';
 import {validateVillageSite} from '../village-builder.js';
 test('wide rolling plains can be graded into a large continuous building area',()=>{
  const sample=(x,z)=>({height:10+x*.12+z*.06,slope:8,kind:'pianura'});
@@ -77,4 +77,18 @@ test('strong grading flattens grassy slopes with more than 2.4 units of vertical
  assert.ok(village.ok);
  assert.equal(village.validCount,4096);
  assert.equal(gradedHeight(p.x+p.half+p.blend+1,40,p.z,p),40);
+});
+
+test('grass atlas color noise may be graded, isolated homogeneous forest is preserved',()=>{
+ const grass={height:10,slope:20,rgb:[120,125,70]};
+ const forest={height:10,slope:20,rgb:[70,110,60]};
+ const snow={height:10,slope:20,rgb:[200,200,200]};
+ assert.equal(gradingTerrainSample(0,0,(x,z)=>x===0&&z===0?forest:grass,0).kind,'pianura');
+ assert.equal(gradingTerrainSample(0,0,()=>forest,0).kind,'foresta');
+ assert.equal(gradingTerrainSample(0,0,()=>snow,0).kind,'neve');
+ const p={x:0,z:0,y:10,half:2,blend:1};
+ assert.equal(classifiedGradedTerrain(0,0,{...forest,slope:0},p).buildable,true);
+ assert.equal(classifiedGradedTerrain(0,0,{...forest,height:11,slope:0},p).buildable,false);
+ assert.equal(classifiedGradedTerrain(0,0,{...snow,slope:0},p).buildable,false);
+ assert.equal(classifiedGradedTerrain(4,0,{...forest,slope:0},p).buildable,false);
 });
