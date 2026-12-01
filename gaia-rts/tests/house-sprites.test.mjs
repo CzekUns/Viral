@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES,HOUSE_ATLAS_TILE_PIXELS} from '../house-atlas-preview.js';
-import {HOUSE_STYLES,BURMECIA_VARIANTS,LINDBLUM_VARIANTS,LINDBLUM_HOUSES,HOUSE_FOOTPRINT,houseSpriteWidth,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
+import {HOUSE_STYLES,BURMECIA_VARIANTS,LINDBLUM_VARIANTS,LINDBLUM_HOUSES,CLEYRA_VARIANTS,CLEYRA_HOUSES,HOUSE_FOOTPRINT,houseSpriteWidth,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
 
 test('three approved houses are embedded as genuine transparent WebP, not placeholders',()=>{
- assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia']);
- assert.deepEqual(HOUSE_ATLAS_NAMES,HOUSE_STYLES);
+ assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia','cleyra']);
+ assert.deepEqual(HOUSE_ATLAS_NAMES,HOUSE_STYLES.slice(0,3));
  const b64=HOUSE_ATLAS_URI.split(',')[1];
  const bytes=Buffer.from(b64,'base64');
  assert.equal(bytes.subarray(0,4).toString(),'RIFF');
@@ -50,12 +50,12 @@ test('embedded image can be split into three UV-aligned strips without network r
  class Texture{constructor(){this.offset=new Vec2();this.repeat=new Vec2()}
   clone(){return new Texture()}dispose(){this.disposed=true}}
  class TextureLoader{async loadAsync(src){
-  assert.ok(src.startsWith('data:image/webp;base64,')||src.endsWith('burmecia-atlas-12.webp')||src.endsWith('lindblum-atlas-12.webp'));
+  assert.ok(src.startsWith('data:image/webp;base64,')||src.endsWith('burmecia-atlas-12.webp')||src.endsWith('lindblum-atlas-12.webp')||src.endsWith('cleyra-atlas-12.webp'));
   return new Texture();
  }}
  const THREE={TextureLoader,SRGBColorSpace:'srgb',LinearFilter:2,NearestFilter:3};
  const atlas=await loadHouseAtlas(THREE);
- for(let i=0;i<HOUSE_STYLES.length;i++){
+ for(let i=0;i<3;i++){
   const item=atlas.textures[HOUSE_STYLES[i]];
   assert.ok(item);
   assert.ok(Math.abs(item.repeat.x-1/3)<1e-9);
@@ -71,6 +71,10 @@ test('embedded image can be split into three UV-aligned strips without network r
  assert.equal(LINDBLUM_HOUSES.length,3);
  assert.equal(houseVariant('lindblum',3,atlas.textures),LINDBLUM_HOUSES[0]);
  assert.equal(houseVariant('lindblum',1,{}),'lindblum');
+ assert.equal(CLEYRA_VARIANTS.length,12);
+ assert.equal(CLEYRA_HOUSES.length,4);
+ assert.equal(houseVariant('cleyra',4,atlas.textures),CLEYRA_HOUSES[0]);
+ assert.ok(CLEYRA_VARIANTS.every(x=>atlas.textures[x].disposed));
  assert.ok(HOUSE_STYLES.every(x=>atlas.textures[x].disposed));
 });
 
@@ -121,4 +125,13 @@ test('Lindblum atlas contains 12 transparent 256x320 sprites and a dedicated pre
  assert.equal(b.readUIntLE(24,3)+1,1024);assert.equal(b.readUIntLE(27,3)+1,960);
  assert.equal(LINDBLUM_VARIANTS.length,12);
  assert.match(readFileSync(new URL('../authentic.html',import.meta.url),'utf8'),/data-house-preview="lindblum"/);
+});
+
+test('Cleyra atlas has 12 alpha sprites and dedicated comparison',()=>{
+ const b=readFileSync(new URL('../assets/buildings/cleyra-atlas-12.webp',import.meta.url));
+ assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+ assert.equal(b.readUInt32LE(4)+8,b.length);assert.ok((b[20]&16)!==0);
+ assert.equal(b.readUIntLE(24,3)+1,1024);assert.equal(b.readUIntLE(27,3)+1,960);
+ assert.equal(safeHouseStyle('Cleyra'),'cleyra');
+ assert.match(readFileSync(new URL('../authentic.html',import.meta.url),'utf8'),/data-house-preview="cleyra"/);
 });
