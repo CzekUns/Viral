@@ -299,8 +299,9 @@ function focusSquad(){
  flash('Telecamera centrata su '+(chosenHero?.name||'eroe'));
 }
 
-// Optional private art preview. No derivative images are shipped or fetched from the server.
-const lindblumPreviewEnabled=new URLSearchParams(location.search).get('lindblum-preview')==='1';
+// Lindblum remastered sprite, preserving original geometry for gameplay.
+const lindblumPreviewMode=new URLSearchParams(location.search).get('lindblum-preview');
+const lindblumPreviewEnabled=lindblumPreviewMode!=='0';
 let lindblumPreviewTexture=null,lindblumPreviewState=null,lindblumPreviewStatus=null;
 const lindblumPreviewKey='private-lindblum-preview-v1';
 function clearLindblumPreview(){
@@ -365,6 +366,8 @@ async function loadLindblumPreviewFile(blob,save){
 }
 function setupLindblumPreview(){
  if(!lindblumPreviewEnabled)return;
+ const loadDefault=async()=>{const response=await fetch('./assets/buildings/lindblum-overworld-remaster.webp?v=1');if(!response.ok)throw Error('Asset Lindblum non disponibile');await loadLindblumPreviewFile(await response.blob(),false);};
+ if(lindblumPreviewMode!=='1'){loadDefault().catch(e=>console.warn('Lindblum remaster fallback to original',e));return;}
  const panel=document.createElement('div');panel.style.cssText='position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:6px;max-width:95vw;background:#142332eb;color:#fff;padding:6px;border:1px solid #a79874;border-radius:6px;font:12px sans-serif';
  const choose=document.createElement('button');choose.textContent='Carica Lindblum';
  const reset=document.createElement('button');reset.textContent='Originale';
@@ -374,7 +377,7 @@ function setupLindblumPreview(){
  file.onchange=async()=>{if(!file.files[0])return;try{await loadLindblumPreviewFile(file.files[0],true)}catch(e){setLindblumPreviewStatus(e.message)}finally{file.value=''}};
  reset.onclick=async()=>{clearLindblumPreview();lindblumPreviewTexture?.dispose();lindblumPreviewTexture=null;setLindblumPreviewStatus('Originale attivo');try{await store(lindblumPreviewKey,null)}catch(e){console.warn(e)}};
  panel.append(choose,reset,status,file);document.body.append(panel);
- loadSaved(lindblumPreviewKey).then(blob=>{if(blob instanceof Blob&&!lindblumPreviewTexture)return loadLindblumPreviewFile(blob,false)}).catch(e=>console.warn('Preview cache unavailable',e));
+ loadSaved(lindblumPreviewKey).then(blob=>{if(!lindblumPreviewTexture)return blob instanceof Blob?loadLindblumPreviewFile(blob,false):loadDefault()}).catch(e=>{console.warn('Preview cache unavailable',e);if(!lindblumPreviewTexture)loadDefault().catch(err=>console.warn(err))});
 }
 
 function fitWorld(gltf){
