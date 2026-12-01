@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'gaia-rts/authentic.html'
+      - 'gaia-rts/camera-depth.js'
       - 'gaia-rts/procedural-animator.js'
       - 'gaia-rts/city-builder.js'
       - 'gaia-rts/terrain-zoning.js'
@@ -19,6 +20,7 @@ on:
   pull_request:
     paths:
       - 'gaia-rts/authentic.html'
+      - 'gaia-rts/camera-depth.js'
       - 'gaia-rts/procedural-animator.js'
       - 'gaia-rts/city-builder.js'
       - 'gaia-rts/terrain-zoning.js'
@@ -52,6 +54,7 @@ jobs:
           node --check gaia-rts/game-setup.js
           node --check gaia-rts/seven-touch-controls.js
           node --check gaia-rts/world-grid.js
+          node --check gaia-rts/camera-depth.js
           node --check gaia-rts/house-sprites.js
           node --check gaia-rts/house-atlas-preview.js
       - name: Verify gameplay module syntax

@@ -179,6 +179,7 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
+import {orthographicDepthRange} from './camera-depth.js?v=terrain-clip-v1';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-2x2-v5';
 import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
@@ -218,11 +219,14 @@ async function loadSaved(key){const db=await openDB();const v=await new Promise(
 function loadGLB(buffer){return new Promise((resolve,reject)=>{const url=assetsUrl(buffer);loader.load(url,g=>{URL.revokeObjectURL(url);resolve(g)},undefined,e=>{URL.revokeObjectURL(url);reject(e)})})}
 function setCamera(){
  const v=orbitVector();
- camera.position.copy(view.target).addScaledVector(v,view.span*1.8);
+ // Orthographic zoom changes only the frustum size, never the eye distance.
+ const depth=orthographicDepthRange(view.target,v,surfaceBounds);
+ camera.position.copy(view.target).addScaledVector(v,depth.distance);
+ camera.near=depth.near;camera.far=depth.far;
  camera.lookAt(view.target);
  const aspect=Math.max(.2,innerWidth/Math.max(innerHeight,1));
  camera.left=-view.span*aspect/2;camera.right=view.span*aspect/2;
- camera.top=view.span/2;camera.bottom=-view.span/2;camera.updateProjectionMatrix();
+ camera.top=view.span/2;camera.bottom=-view.span/2;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
  worldGrid?.setZoom(view.span);
  worldGrid?.setVillage(cityBuilder||pendingVillage);
 }
