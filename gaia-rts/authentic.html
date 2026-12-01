@@ -106,6 +106,7 @@ button:disabled{opacity:.40}
  .menu-label{margin:8px 0 5px}
 }
 </style>
+<link rel="stylesheet" href="./ui/ffix.css?v=1">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="viewport" aria-label="Gaia tridimensionale"></canvas>
@@ -126,7 +127,17 @@ button:disabled{opacity:.40}
  <button id="confirm-foundation" disabled type="button">✓ Fonda</button>
  <button id="cancel-foundation" type="button">✕ Annulla</button>
 </div>
-<div id="loading"><strong>GAIA RTS</strong><span id="hint" role="status" aria-live="polite">Caricamento automatico di Gaia…</span><button id="retry" hidden>Riprova caricamento</button></div>
+<div id="loading"><strong>GAIA RTS</strong><div class="loading-status"><span id="hint" role="status" aria-live="polite">Caricamento automatico di Gaia…</span><progress id="loading-progress" max="100" aria-label="Avanzamento download"></progress><button id="retry" hidden>Riprova caricamento</button></div></div>
+<div id="ffix-title" hidden aria-label="Schermata iniziale">
+ <div class="title-mark"><div><h1 class="title-name">GAIA RTS</h1><div class="title-sub">UN MONDO DA FONDARE</div></div></div>
+ <div class="title-options"><button id="title-new" type="button">Nuova partita</button><button id="title-theme" type="button">Finestre: Normale</button></div>
+</div>
+<div id="ffix-hud" hidden aria-label="Risorse e stato del villaggio">
+ <span class="hud-hero" id="hud-hero">—</span>
+ <span><svg class="ui-icon" aria-hidden="true"><use href="./ui/icons.svg#gil"></use></svg> Gil <strong id="hud-gil">240</strong></span>
+ <span><svg class="ui-icon" aria-hidden="true"><use href="./ui/icons.svg#people"></use></svg> Ab. <strong id="hud-people">0</strong></span>
+ <span><svg class="ui-icon" aria-hidden="true"><use href="./ui/icons.svg#tile"></use></svg> Tile <strong id="hud-tiles">0</strong></span>
+</div>
 <div id="menu" hidden>
  <div class="menu-card">
  <div class="menu-head"><h2>Gaia RTS · Menu</h2><button id="menu-close">RIPRENDI</button></div>
@@ -156,6 +167,7 @@ button:disabled{opacity:.40}
   <button data-action="fullscreen" id="fullscreen">⛶ Fullscreen</button>
   <button data-action="pause">Ⅱ Pausa</button>
   <button data-action="new-game">↺ Nuova partita</button>
+  <button id="theme-toggle" type="button">Finestre: Normale</button>
  </div>
  <p class="menu-footnote">Come in Seven Kingdoms: COMANDI apre levetta MAPPA e MOD. La levetta sposta la visuale; tieni premuto MOD con la levetta per muovere l'eroe, oppure MOD e tocco sul terreno per impartire un ordine. Il menu ☰ contiene costruzioni, fullscreen e Nuova partita.</p>
  </div>
@@ -187,6 +199,47 @@ import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUN
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
+// Skin layer: SVGs and theme are presentation only, not orders.
+const SVG_NS='http://www.w3.org/2000/svg';
+function uiIcon(name){
+ const svg=document.createElementNS(SVG_NS,'svg');svg.setAttribute('class','ui-icon');svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');
+ const use=document.createElementNS(SVG_NS,'use');use.setAttribute('href','./ui/icons.svg#'+name);svg.append(use);return svg;
+}
+function iconLabel(button,icon,label){
+ const old=button.querySelector('.ui-label');
+ if(old&&old.textContent===label&&button.dataset.uiIcon===icon)return;
+ const span=document.createElement('span');span.className='ui-label';span.textContent=label;
+ button.dataset.uiIcon=icon;button.replaceChildren(uiIcon(icon),span);
+}
+const stripIcon=text=>text.trim().replace(/^[^\p{L}\p{N}]+\s*/u,'');
+const actionIcons={found:'found',house:'house',warehouse:'warehouse',barracks:'barracks',expansion:'expansion',lumber:'lumber',mine:'mine',focus:'focus','zoom-in':'plus','zoom-out':'minus',fullscreen:'fullscreen',pause:'pause','new-game':'reset'};
+for(const button of document.querySelectorAll('[data-action]')){const icon=actionIcons[button.dataset.action];if(icon)iconLabel(button,icon,stripIcon(button.textContent))}
+for(const button of document.querySelectorAll('[data-house-preview],[data-house-style]'))iconLabel(button,'house',stripIcon(button.textContent));
+$('menu-toggle').replaceChildren(uiIcon('menu'));
+$('touchControlsToggle').querySelector('span').replaceChildren(uiIcon('compass'));
+$('touchJoyThumb').replaceChildren(uiIcon('compass'));
+iconLabel($('find-foundation'),'focus','Terreno');
+iconLabel($('confirm-foundation'),'check','Fonda');
+iconLabel($('cancel-foundation'),'cancel','Annulla');
+iconLabel($('title-new'),'hand','Nuova partita');
+let uiTheme='normal';
+try{if(localStorage.getItem('gaia-rts-ui-theme')==='classic')uiTheme='classic'}catch(_){}
+function setUiTheme(theme){
+ uiTheme=theme==='classic'?'classic':'normal';document.documentElement.dataset.uiTheme=uiTheme;
+ const label='Finestre: '+(uiTheme==='classic'?'Classico':'Normale');
+ iconLabel($('theme-toggle'),'palette',label);iconLabel($('title-theme'),'hand',label);
+ try{localStorage.setItem('gaia-rts-ui-theme',uiTheme)}catch(_){}
+}
+function toggleUiTheme(){setUiTheme(uiTheme==='normal'?'classic':'normal')}
+$('theme-toggle').onclick=toggleUiTheme;$('title-theme').onclick=toggleUiTheme;
+setUiTheme(uiTheme);
+const progress=$('loading-progress');
+new MutationObserver(()=>{
+ const text=$('hint').textContent;
+ const match=text.match(/^Download modelli FF9:\s*(\d+)%/);
+ if(match){progress.value=Math.min(100,Number(match[1]));progress.hidden=false}
+ else{progress.removeAttribute('value');progress.hidden=/Impossibile|non riuscito/i.test(text)}
+}).observe($('hint'),{childList:true,characterData:true,subtree:true});
 const renderer=new THREE.WebGLRenderer({canvas:$('viewport'),antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
 renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -485,7 +538,13 @@ async function heroAsset(choice){
  });
  return builtIn||await loadOriginalModel(choice.asset,choice.name);
 }
+function showTitle(){
+ $('loading').hidden=true;$('new-game').hidden=true;$('menu').hidden=true;
+ $('ffix-title').hidden=false;paused=true;
+}
+$('title-new').onclick=()=>showNewGame();
 function showNewGame(){
+ $('ffix-title').hidden=true;
  cancelFounding(true);
  if(!assetReady){flash('Sto ancora caricando Gaia');return}
  const list=$('hero-list');
@@ -500,7 +559,7 @@ function showNewGame(){
   list.append(button);
  }
  $('new-game-status').textContent='Scegli l’eroe con cui iniziare.';
- $('menu').hidden=true;$('new-game').hidden=false;
+ $('menu').hidden=true;$('new-game').hidden=false;$('ffix-hud').hidden=true;
  paused=true;
 }
 async function startHeroGame(id){
@@ -685,6 +744,11 @@ function updateHUD(){
  $('hero-name').textContent=chosenHero?.name||'—';
  $('count').textContent=units.filter(u=>u.role==='neutral'&&u.hp>0).length;
  $('towns').textContent=cityBuilder?.buildableTileCount||0;
+ $('ffix-hud').hidden=!gameStarted||!$('new-game').hidden;
+ $('hud-hero').textContent=$('hero-name').textContent;
+ $('hud-gil').textContent=$('gold').textContent;
+ $('hud-people').textContent=$('count').textContent;
+ $('hud-tiles').textContent=$('towns').textContent;
  for(const button of document.querySelectorAll('[data-house-style]')){
   button.classList.toggle('active',button.dataset.houseStyle===houseStyle);
   button.disabled=!gameStarted;
@@ -698,7 +762,7 @@ function updateHUD(){
   if(['house','warehouse','barracks','expansion','lumber','mine'].includes(action))
    button.disabled=!gameStarted||!cityBuilder;
   if(action==='found')button.disabled=!gameStarted||!!cityBuilder;
-  if(action==='pause')button.textContent=manualPause?'▶ Riprendi':'Ⅱ Pausa';
+  if(action==='pause')iconLabel(button,manualPause?'play':'pause',manualPause?'Riprendi':'Pausa');
   button.classList.toggle('active',activeBuild===action);
  }
 }function toMouse(x,y){mouse.x=(x/innerWidth)*2-1;mouse.y=-(y/innerHeight)*2+1;ray.setFromCamera(mouse,camera)}
@@ -897,7 +961,7 @@ async function toggleFullscreen(){
  }catch(e){flash('Fullscreen non supportato dal browser')}
 }
 document.addEventListener('fullscreenchange',()=>{
- $('fullscreen').textContent=document.fullscreenElement?'⤡ Esci fullscreen':'⛶ Fullscreen';
+ iconLabel($('fullscreen'),'fullscreen',document.fullscreenElement?'Esci fullscreen':'Fullscreen');
  setCamera();
 });
 for(const button of document.querySelectorAll('[data-action]')){
@@ -960,7 +1024,7 @@ async function importStarter(file){
   }catch(err){console.warn('Impossibile memorizzare tutti gli asset nel browser',err)}
   status.textContent='Pronto: Overworld originale + '+unitAssets.length+' modelli FF9. Comandi touch attivi.';
   assetReady=!!world&&unitAssets.length>0;
-  if(assetReady){$('loading').hidden=true;showNewGame()}
+  if(assetReady){showTitle()}
   return assetReady;
  }catch(err){
   console.error(err);status.textContent='Caricamento non riuscito: '+err.message;
@@ -988,7 +1052,7 @@ async function restore(){
   }
   if(world&&unitAssets.length){
    assetReady=true;
-   $('loading').hidden=true;showNewGame();
+   showTitle();
    return true;
   }
  }catch(error){console.warn('Asset FF9 in cache non utilizzabili',error)}
