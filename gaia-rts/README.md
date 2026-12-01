@@ -1,3 +1,5 @@
+> **Stato corrente e passaggio consegne (01/12/2026):** consulta [docs/handoffs/README.md](docs/handoffs/README.md). Le sezioni storiche qui sotto riportano configurazioni del 30 novembre e precedenti, anche superate (case 3×3, camera precedente, coordinate provvisorie, terreno non rimodellato). Per valori correnti usare codice e handoff aggiornati.
+
 ## Ritocco case 2D — 30 novembre 2026
 
 Dopo il test screenshot su telefono, la casa Burmecia appariva sproporzionata rispetto ai personaggi e visivamente molto sfocata perché il suo sprite **72×72 px** veniva ingrandito troppo. La modifica sperimentale riduce **gli sprite piazzati nel villaggio del 38%**, da `ww*1.42` a `ww*.88`, e gli sprite del confronto da 0,50 a 0,29 unità. Le unità FFIX aumentano di circa il **28%** in altezza (0,065→0,083). Il caricatore dell'atlante usa il **nearest-neighbour in ingrandimento** anziché il filtro bilineare, per evitare bordi troppo morbidi.

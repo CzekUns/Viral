@@ -1,0 +1,12 @@
+# 06 — Eroi, spawn alla quota reale e movimento
+L'utente ha approvato le proporzioni: UNIT_WORLD_HEIGHT=.083. Non cambiare scala, velocità o animazioni per correggere i problemi di quota. Originali GLB da assets/all e pacchetto starter; animazioni tramite procedural-animator.js. Otto eroi: Gidan→Lindblum, Steiner/Garnet→Alexandria, Freya→Burmecia, Amarant→Treno (landmark separato dall'anchor Alexandria); Vivi→Alexandria provvisorio per Dali, Eiko/Quina→Lindblum provvisorio per Madain Sari/Palude dei Qu. NEUTRAL_ASSETS mappa roster regionali, non un roster Treno dedicato.
+
+## Algoritmo
+- `findOriginalCitySpawn` cerca fuori dal perimetro dei bounds della miniatura, clearance crescenti, confronta quota con min.y, preferisce stessa terrazza (tolleranza .65), poi miglior fallback percorribile. La città su altura non significa nascere a y=0.
+- `buildSurfaceIndex/getSurface/onGround` interpolano i triangoli originali (o rimodellati) in coordinate mondo; selezionano la superficie più alta nel punto. `actorGround` / `walkableSurface` escludono acqua e pendenze eccessive. `canSpawnWalk` richiede due vie d'uscita a distanza .30 con campioni .03; spawn con pendenza <35°.
+- `newUnit` ricampiona esattamente XZ e verifica quota spawn. `syncActorGround` riallinea Y, senza teletrasportare XZ. In tick joystick e ordine MOD+tap usano actorGround e canTraverseStep, limite eroe 58°, NPC 45°, max salto .08 e limite relativo al passo. Non usare il floorAt medio del villaggio.
+- Dopo il livellamento controllare lo spawn; cercare alternativa presso la miniatura se necessario. Se non c'è alternativa entro 6,5 dal lotto, il sistema ripristina il terreno originale.
+- NPC caricati progressivamente vicino all'eroe e solo se percorribili; alcuni possono mancare. Non forzare spawn in acqua o su roccia ripida. Inquadratura iniziale sull'eroe (handoff 02).
+
+## Istruzioni e test
+Provare tutti gli eroi, soprattutto città in altura, transizioni di pendenza, MOD+stick e MOD+tap, NPC e cammino entro il villaggio. Verificare y dei piedi e g.position, assenza di salto in pianura/zero. Il percorso diretto può fermarsi davanti a ostacoli: non è un pathfinding completo. Riferimenti fallback storici non sono città fisiche. Test `tests/hero-campaign.test.mjs`, `tests/animation.test.mjs`, `tests/seven-touch-controls.test.mjs`. Commit 47d0b90feaef e 1c6f75f111dc; prima 582b35a52332. Verifica reale completa degli otto eroi ancora aperta.
