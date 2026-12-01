@@ -127,7 +127,7 @@ button:disabled{opacity:.40}
 </div>
 <div id="notice" role="status" aria-live="polite"></div>
 <div id="founding-tools" hidden role="group" aria-label="Fondazione villaggio">
- <span id="founding-status" role="status">Tocca il terreno per scegliere il villaggio (16×16 o 32×32).</span>
+ <span id="founding-status" role="status">Tocca il terreno per scegliere il villaggio (fino a 64×64).</span>
  <button id="find-foundation" type="button" title="Individua terreno pianeggiante vicino all’eroe">⌖ Terreno</button>
  <button id="confirm-foundation" disabled type="button">✓ Fonda</button>
  <button id="cancel-foundation" type="button">✕ Annulla</button>
@@ -197,10 +197,10 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
-import {chooseVillageTerrace,gradeTriangle} from './terrain-grading.js?v=local-terraces-v1';
+import {chooseVillageTerrace,gradeTriangle} from './terrain-grading.js?v=broad-terraces-v2';
 import {orthographicDepthRange} from './camera-depth.js?v=terrain-clip-v1';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
-import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=terraces-v6';
+import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=broad-terraces-v7';
 import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findCitySideSpawn,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn,walkableSurface,canTraverseStep,hasWalkableExit} from './game-setup.js?v=terrain-spawn-v7';
@@ -256,7 +256,7 @@ scene.add(new THREE.HemisphereLight('#e3e2d1','#5b6463',2.5));
 const sun=new THREE.DirectionalLight('#ffebc4',2.5);sun.position.set(-280,550,160);scene.add(sun);
 const camera=new THREE.OrthographicCamera(-200,200,120,-120,.1,9500);
 // Tactical ground-level camera: 10x closer than the previous 105-unit opening view.
-const MAP_WORLD_SIZE=1100,START_ZOOM=3.45,HERO_START_ZOOM=1.15,MIN_ZOOM=.36,MAX_ZOOM=70;
+const MAP_WORLD_SIZE=1100,START_ZOOM=3.45,HERO_START_ZOOM=.65,MIN_ZOOM=.36,MAX_ZOOM=70;
 const UNIT_WORLD_HEIGHT=.083; // +28% for legibility beside the compact 2D houses.
 // True isometric camera: both ground axes project at ±30° to screen horizontal.
 const ISO_YAW=Math.PI/4,ISO_PITCH=Math.atan(1/Math.sqrt(2));
@@ -354,7 +354,7 @@ function originalObjectFootprints(){
  return boxes;
 }
 function prepareVillageTerrain(spawn){
- const objectBoxes=originalObjectFootprints();
+ const objectBoxes=originalObjectFootprints().filter(b=>b.x0<=spawn.x+15&&b.x1>=spawn.x-15&&b.z0<=spawn.z+15&&b.z1>=spawn.z-15);
  const seaLevel=(1.6-mapInfo.originalCenter.y)*mapInfo.scale;
  const cache=new Map();
  function sample(x,z){
@@ -408,11 +408,11 @@ function prepareVillageTerrain(spawn){
  buildSurfaceIndex();
  // A prepared terrace is accepted only if the real post-grading grid has
  // a useful contiguous village. Revert if geometry did not improve enough.
- const tiles=patch.tiles>=32?32:16;
+ const tiles=patch.tiles;
  const result=validateVillageSite(patch,onGround,terrainAt,{tiles});
- if(!result.ok||result.validCount<tiles*tiles*.70){restoreOriginalTerrain();return null}
+ if(!result.ok||result.validCount<tiles*tiles*.50){restoreOriginalTerrain();return null}
  preparedTerrace={...patch,foundingTiles:tiles,buildable:result.validCount};
- console.info('Gaia terrain terrace',preparedTerrace);return preparedTerrace;
+ console.info('Gaia terrain terrace',{tiles,buildable:result.validCount,x:patch.x,y:patch.y,z:patch.z});return preparedTerrace;
 }
 function buildSurfaceIndex(){
  surfaceTris=[];surfaceCells=new Map();
@@ -887,11 +887,11 @@ function beginFounding(){
  const prepared=preparedTerrace&&Math.hypot(preparedTerrace.x-hero.p.x,preparedTerrace.z-hero.p.z)<=6.5?onGround(preparedTerrace.x,preparedTerrace.z):null;
  const current=prepared||onGround(hero.p.x,hero.p.z);
  if(current)previewFoundingAt(current);
- if(!pendingVillage)previewNearbyFounding();
+ if(!pendingVillage||(!prepared&&pendingVillage.buildableTileCount<220))previewNearbyFounding();
  if(!pendingVillage)flash('Tocca il terreno oppure premi ⌖ Terreno');
 
 }
-function previewFoundingAt(p){
+function previewFoundingAt(p,requestedTiles=16){
  if(!hero||!p)return;
  if(Math.hypot(p.x-hero.p.x,p.z-hero.p.z)>6.5){
   if(pendingVillage){pendingVillage.dispose();pendingVillage=null}
@@ -901,7 +901,7 @@ function previewFoundingAt(p){
   return;
  }
  const nearTerrace=preparedTerrace&&Math.hypot(p.x-preparedTerrace.x,p.z-preparedTerrace.z)<=CITY_TILE*1.5;
- const tiles=nearTerrace?preparedTerrace.foundingTiles:16;
+ const tiles=nearTerrace?preparedTerrace.foundingTiles:requestedTiles;
  const result=createGaiaVillage({THREE,scene,tiles,
   center:{x:p.x,z:p.z},getGround:onGround,terrainAt,
   houseTextures:houseAtlas?.textures||null,houseStyle,
@@ -946,18 +946,17 @@ function previewNearbyFounding(){
  ]))];
  // Reject obviously unsuitable points cheaply; validate entire 16x16 only
  // after a plausible 3x3 flatland seed (max 12 full surveys on mobile).
- let checked=0,best=null;
+ let checked=0,best=pendingVillage?{point:{x:pendingVillage.origin.x+pendingVillage.districts[0].w*CITY_TILE/2,z:pendingVillage.origin.z+pendingVillage.districts[0].h*CITY_TILE/2},count:pendingVillage.buildableTileCount}:null;
  for(const [dx,dz] of options){
   const x=center.x+dx,z=center.z+dz;
   const point=onGround(x,z),biome=terrainAt(x,z);
   if(!point||!biome?.buildable)continue;
-  if(checked++>=12)break;
-  const v=validateVillageSite({x,z},onGround,terrainAt);
-  if(!v.ok)continue;
-  if(!best||v.validCount>best.count)best={point,count:v.validCount};
-  if(v.validCount===256)break;
+  if(checked++>=24)break;
+  const v=validateVillageSite({x,z},onGround,terrainAt,{tiles:32});
+  if(v.ok&&(!best||v.validCount>best.count))best={point,count:v.validCount,tiles:32};
+  if(v.ok&&v.validCount===1024)break;
  }
- if(best){previewFoundingAt(best.point);if(pendingVillage)return}
+ if(best){previewFoundingAt(best.point,best.tiles);if(pendingVillage)return}
  $('founding-status').textContent='Non ho trovato una zona piana qui. Sposta la levetta verso una pianura.';
  flash('Nessuna area edificabile vicina: sposta l’eroe e riprova');
 }

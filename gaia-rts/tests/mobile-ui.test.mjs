@@ -102,6 +102,6 @@ test('first-time founding immediately previews surveyed safe land and provides a
  assert.match(html,/id="find-foundation"/);
  assert.match(html,/function previewNearbyFounding\(\)/);
  assert.match(html,/if\(current\)previewFoundingAt\(current\)/);
- assert.match(html,/if\(!pendingVillage\)previewNearbyFounding\(\)/);
+ assert.match(html,/if\(!pendingVillage\|\|\(!prepared&&pendingVillage\.buildableTileCount<220\)\)previewNearbyFounding\(\)/);
  assert.match(html,/\$\('find-foundation'\)\.onclick=previewNearbyFounding/);
 });

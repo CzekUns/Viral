@@ -153,3 +153,9 @@ test('prepared 32x32 village holds 1024 tiles and expands with the same 16x16 la
  assert.equal(city.click('expansion',{x:2.1,z:0}).ok,true);
  assert.equal(city.tileCount,1280);city.dispose();
 });
+
+test('large prepared 64x64 village has 4096 tiles without changing single tile size',()=>{
+ const scene=new Obj(),city=createGaiaVillage({THREE,scene,center:{x:0,z:0},getGround:floor,terrainAt:grass,tiles:64});
+ assert.equal(city.tileCount,4096);assert.equal(city.buildableTileCount,4096);
+ assert.equal(city.click('house',{x:0,z:0}).ok,true);city.dispose();
+});

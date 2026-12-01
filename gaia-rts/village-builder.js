@@ -77,7 +77,7 @@ export function validateVillageSite(center,getGround,terrainAt,{tiles=VILLAGE_TI
 }
 export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio',preview=false,houseTextures=null,houseStyle='alexandria',tiles=VILLAGE_TILES}){
  let currentHouseStyle=safeHouseStyle(houseStyle);
- if(![16,32].includes(tiles))return {ok:false,reason:'Dimensione villaggio non valida'};
+ if(![16,32,48,64].includes(tiles))return {ok:false,reason:'Dimensione villaggio non valida'};
  const initial=validateVillageSite(center,getGround,terrainAt,{tiles});
  if(!initial.ok)return {ok:false,...initial};
  const {origin}=initial;

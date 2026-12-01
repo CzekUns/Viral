@@ -36,7 +36,24 @@ test('game uses original geometry grading and starts focused on hero, not city p
  assert.match(html,/mesh\.geometry=geo/);
  assert.match(html,/buildSurfaceIndex\(\);\n \/\/ A prepared terrace/);
  assert.match(html,/const terrace=prepareVillageTerrain\(pos\)/);
- assert.match(html,/HERO_START_ZOOM=1\.15/);
+ assert.match(html,/HERO_START_ZOOM=\.65/);
  assert.match(html,/view\.span=HERO_START_ZOOM;setCamera\(\)/);
  assert.match(html,/foundingTiles:tiles/);
+});
+
+test('a protected fringe does not prevent grading a contiguous large meadow',()=>{
+ const sample=(x,z)=>({height:15+x*.32+z*.10,slope:20,kind:x>2.8?'foresta':'pianura'});
+ const p=chooseVillageTerrace({x:0,y:15,z:0},sample);
+ assert.ok(p&&p.tiles>=32);
+ const protectedX=p.x+p.half+p.blend+1;
+ assert.equal(gradedHeight(protectedX,17,p.z,p),17);
+ const safe=(x,z)=>({x,z,y:gradedHeight(x,sample(x,z).height,z,p)});
+ const village=validateVillageSite(p,safe,(x,z)=>({buildable:sample(x,z).kind==='pianura'}),{tiles:32});
+ assert.ok(village.ok&&village.validCount>=700);
+});
+test('moderate relief above the previous 0.9 limit is actually flattened',()=>{
+ const sample=(x,z)=>({height:20+.35*x+.12*z,slope:23,kind:'pianura'});
+ const p=chooseVillageTerrace({x:0,y:20,z:0},sample);
+ assert.ok(p&&p.tiles===64);
+ assert.ok(Math.abs(gradedHeight(p.x+2,sample(p.x+2,p.z).height,p.z,p)-p.y)<.001);
 });

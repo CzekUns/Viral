@@ -1,9 +1,9 @@
 /* Limited local grading: one continuous textured ground mesh for display,
  * picking, actors and construction. All dimensions are in Gaia world units.
  */
-export const TERRACE_SIZES=Object.freeze([64,48,32,24,16]);
-export const GRADE_MAX_DELTA=.9;
-const BLEND=1.44;
+export const TERRACE_SIZES=Object.freeze([64,48,32,16]);
+export const GRADE_MAX_DELTA=2.4;
+const BLEND=3.12;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>t*t*(3-2*t);
 export function terraceWeight(x,z,p){
@@ -11,41 +11,86 @@ export function terraceWeight(x,z,p){
  return 1-smooth(clamp((d-p.half)/p.blend,0,1));
 }
 export function gradedHeight(x,y,z,p){
- return y+terraceWeight(x,z,p)*clamp(p.y-y,-GRADE_MAX_DELTA,GRADE_MAX_DELTA);
+ return y+terraceWeight(x,z,p)*gradingMask(x,z,p)*clamp(p.y-y,-GRADE_MAX_DELTA,GRADE_MAX_DELTA);
+}
+// Smoothly blend around protected holes instead of rejecting an entire site
+// because one forest, cliff, or original building intersects its perimeter.
+function gradingMask(x,z,p){
+ if(!p.mask)return 1;
+ const {data,x0,z0,step,n}=p.mask;
+ const fx=(x-x0)/step,fz=(z-z0)/step;
+ if(fx<0||fz<0||fx>n-1||fz>n-1)return 0;
+ const i=Math.min(n-2,Math.floor(fx)),j=Math.min(n-2,Math.floor(fz)),u=fx-i,v=fz-j;
+ const t=(dx,dz)=>data[(j+dz)*n+i+dx];
+ return (t(0,0)*(1-u)+t(1,0)*u)*(1-v)+(t(0,1)*(1-u)+t(1,1)*u)*v;
+}
+const permitted=s=>s&&Number.isFinite(s.height)&&s.slope<=46&&s.kind==='pianura';
+function largestComponent(mask,n){
+ const seen=new Uint8Array(mask.length);let best=0;
+ for(let i=0;i<mask.length;i++){
+  if(!mask[i]||seen[i])continue;
+  const stack=[i];seen[i]=1;let count=0;
+  while(stack.length){
+   const k=stack.pop(),x=k%n,z=Math.floor(k/n);count++;
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const xx=x+dx,zz=z+dz;if(xx<0||xx>=n||zz<0||zz>=n)continue;
+    const j=zz*n+xx;if(mask[j]&&!seen[j]){seen[j]=1;stack.push(j)}
+   }
+  }
+  best=Math.max(best,count);
+ }
+ return best;
 }
 export function chooseVillageTerrace(start,sample,{tile=.12,blocked=()=>false,maxDistance=6.3}={}){
  const candidates=[{x:start.x,z:start.z}];
- for(const r of [1.2,2.4,3.6,4.8,6])for(let i=0;i<8;i++){
+ for(const r of [.96,1.92,2.88,3.84,4.8,5.76,6.24])for(let i=0;i<8;i++){
   const a=i*Math.PI/4;candidates.push({x:start.x+r*Math.cos(a),z:start.z+r*Math.sin(a)});
  }
- const allowed=s=>s&&Number.isFinite(s.height)&&s.slope<=34&&s.kind==='pianura';
+ const allowed=(x,z,s)=>permitted(s)&&!blocked(x-.12,z-.12,x+.12,z+.12);
+ let best=null;
  for(const tiles of TERRACE_SIZES){
-  const half=tiles*tile/2,outer=half+BLEND;
-  let best=null;
+  const half=tiles*tile/2,n=Math.max(5,Math.round(tiles/4)+1);
   for(const candidate of candidates){
    const x=Math.round(candidate.x/tile)*tile,z=Math.round(candidate.z/tile)*tile;
    const distance=Math.hypot(x-start.x,z-start.z);
-   if(distance>maxDistance||blocked(x-outer,z-outer,x+outer,z+outer))continue;
-   const center=sample(x,z);
-   if(!allowed(center)||Math.abs(center.height-start.y)>1.5)continue;
-   const levels=[];let safe=true;
-   // Dense samples of the core and its transition, not just its corners.
-   const n=Math.ceil(outer/.48);
-   for(let j=-n;j<=n&&safe;j++)for(let i=-n;i<=n;i++){
-    const dx=i*outer/n,dz=j*outer/n,s=sample(x+dx,z+dz);
-    if(!allowed(s)||Math.abs(s.height-center.height)>1.45){safe=false;break}
-    if(Math.max(Math.abs(dx),Math.abs(dz))<=half)levels.push(s.height);
+   if(distance>maxDistance)continue;
+   const samples=[],levels=[];
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const xx=x-half+2*half*i/(n-1),zz=z-half+2*half*j/(n-1),s=sample(xx,zz);
+    const ok=allowed(xx,zz,s)&&Math.abs(s.height-start.y)<=3;
+    samples.push(ok?s.height:null);if(ok)levels.push(s.height);
    }
-   if(!safe||!levels.length)continue;
-   levels.sort((a,b)=>a-b);const y=levels[Math.floor(levels.length/2)];
-   const delta=Math.max(y-levels[0],levels.at(-1)-y);
-   if(delta>GRADE_MAX_DELTA*.95)continue;
-   const score=distance+Math.abs(y-start.y)*1.5+delta;
-   if(!best||score<best.score)best={x,y,z,tiles,half,blend:BLEND,score};
+   if(levels.length<samples.length*.55)continue;
+   levels.sort((a,b)=>a-b);
+   const y=levels[Math.floor(levels.length/2)];
+   const mask=samples.map(v=>v!==null&&Math.abs(v-y)<=GRADE_MAX_DELTA*.95?1:0);
+   const connected=largestComponent(mask,n)/(n*n);
+   if(connected<.55)continue;
+   const estimated=connected*tiles*tiles;
+   const score=estimated-distance*18-Math.abs(y-start.y)*30;
+   if(!best||score>best.score)best={x,y,z,tiles,half,blend:BLEND,score,estimated};
   }
-  if(best)return best;
+  // No smaller patch can beat a near-complete larger one.
+  if(best&&best.estimated>=tiles*tiles*.82)break;
  }
- return null;
+ if(!best)return null;
+ // Mask sampled on the same global lattice used to split the actual mesh.
+ const step=.24,outer=best.half+best.blend;
+ const x0=Math.floor((best.x-outer)/step)*step,z0=Math.floor((best.z-outer)/step)*step;
+ const n=Math.ceil((2*outer+step*2)/step)+1;
+ const data=new Float32Array(n*n);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=x0+i*step,z=z0+j*step,s=sample(x,z);
+  if(!allowed(x,z,s)||Math.abs(s.height-best.y)>GRADE_MAX_DELTA)continue;
+  // Feather the protected boundary without changing the protected sample.
+  let neighbors=0;
+  for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+   const next=sample(x+dx,z+dz);
+   if(allowed(x+dx,z+dz,next)&&Math.abs(next.height-best.y)<=GRADE_MAX_DELTA)neighbors++;
+  }
+  data[j*n+i]=neighbors===4?1:neighbors/4;
+ }
+ best.mask={data,x0,z0,step,n};return best;
 }
 function splitPolygon(poly,axis,k){
  const lo=[],hi=[];
@@ -62,7 +107,7 @@ function splitPolygon(poly,axis,k){
 }
 // Split at identical world grid lines on both sides of shared triangle
 // edges. Keep XZ and interpolate all original UVs/normals; only height changes.
-export function gradeTriangle(vertices,p,step=.48){
+export function gradeTriangle(vertices,p,step=p.mask?.step??.48){
  const outer=p.half+p.blend;
  const ranges=[0,2].map(axis=>[Math.min(...vertices.map(v=>v[axis])),Math.max(...vertices.map(v=>v[axis]))]);
  if(ranges[0][1]<=p.x-outer||ranges[0][0]>=p.x+outer||
