@@ -197,7 +197,7 @@ import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 import {prepareFF9Animations,createFF9Animator,headingForMotion} from './procedural-animator.js?v=vivi-freya-20261124';
 import {CITY_TILE} from './city-builder.js';
-import {chooseVillageTerrace,gradeTriangle} from './terrain-grading.js?v=broad-terraces-v2';
+import {chooseVillageTerrace,gradeTriangle} from './terrain-grading.js?v=broad-terraces-v3';
 import {orthographicDepthRange} from './camera-depth.js?v=terrain-clip-v1';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=broad-terraces-v7';
@@ -353,7 +353,7 @@ function originalObjectFootprints(){
  }
  return boxes;
 }
-function prepareVillageTerrain(spawn){
+function prepareVillageTerrain(spawn,maxTiles=64){
  const objectBoxes=originalObjectFootprints().filter(b=>b.x0<=spawn.x+15&&b.x1>=spawn.x-15&&b.z0<=spawn.z+15&&b.z1>=spawn.z-15);
  const seaLevel=(1.6-mapInfo.originalCenter.y)*mapInfo.scale;
  const cache=new Map();
@@ -367,7 +367,7 @@ function prepareVillageTerrain(spawn){
    {...surface,kind:classifyGaiaTerrain({...surface,slope:0}).kind}:null;
   cache.set(key,result);return result;
  }
- const patch=chooseVillageTerrace(spawn,sample,{tile:CITY_TILE,blocked:(x0,z0,x1,z1)=>
+ const patch=chooseVillageTerrace(spawn,sample,{tile:CITY_TILE,maxTiles,blocked:(x0,z0,x1,z1)=>
   objectBoxes.some(b=>b.x0<=x1+.12&&b.x1>=x0-.12&&b.z0<=z1+.12&&b.z1>=z0-.12)});
  if(!patch)return null;
  // Rebuild the actual local terrain triangles with identical UVs and XZ.
@@ -410,7 +410,10 @@ function prepareVillageTerrain(spawn){
  // a useful contiguous village. Revert if geometry did not improve enough.
  const tiles=patch.tiles;
  const result=validateVillageSite(patch,onGround,terrainAt,{tiles});
- if(!result.ok||result.validCount<tiles*tiles*.50){restoreOriginalTerrain();return null}
+ if(!result.ok||result.validCount<tiles*tiles*.50){
+  restoreOriginalTerrain();
+  return tiles>16?prepareVillageTerrain(spawn,tiles-16):null;
+ }
  preparedTerrace={...patch,foundingTiles:tiles,buildable:result.validCount};
  console.info('Gaia terrain terrace',{tiles,buildable:result.validCount,x:patch.x,y:patch.y,z:patch.z});return preparedTerrace;
 }

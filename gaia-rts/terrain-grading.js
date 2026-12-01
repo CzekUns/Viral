@@ -41,7 +41,7 @@ function largestComponent(mask,n){
  }
  return best;
 }
-export function chooseVillageTerrace(start,sample,{tile=.12,blocked=()=>false,maxDistance=6.3}={}){
+export function chooseVillageTerrace(start,sample,{tile=.12,blocked=()=>false,maxDistance=6.3,maxTiles=64}={}){
  const candidates=[{x:start.x,z:start.z}];
  for(const r of [.96,1.92,2.88,3.84,4.8,5.76,6.24])for(let i=0;i<8;i++){
   const a=i*Math.PI/4;candidates.push({x:start.x+r*Math.cos(a),z:start.z+r*Math.sin(a)});
@@ -49,6 +49,7 @@ export function chooseVillageTerrace(start,sample,{tile=.12,blocked=()=>false,ma
  const allowed=(x,z,s)=>permitted(s)&&!blocked(x-.12,z-.12,x+.12,z+.12);
  let best=null;
  for(const tiles of TERRACE_SIZES){
+  if(tiles>maxTiles)continue;
   const half=tiles*tile/2,n=Math.max(5,Math.round(tiles/4)+1);
   for(const candidate of candidates){
    const x=Math.round(candidate.x/tile)*tile,z=Math.round(candidate.z/tile)*tile;

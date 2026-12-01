@@ -57,3 +57,11 @@ test('moderate relief above the previous 0.9 limit is actually flattened',()=>{
  assert.ok(p&&p.tiles===64);
  assert.ok(Math.abs(gradedHeight(p.x+2,sample(p.x+2,p.z).height,p.z,p)-p.y)<.001);
 });
+
+test('fallback can select a smaller terrace after a failed geometry validation',()=>{
+ const sample=(x,z)=>({height:15+.1*x,slope:6,kind:'pianura'});
+ const p=chooseVillageTerrace({x:0,y:15,z:0},sample,{maxTiles:32});
+ assert.ok(p&&p.tiles===32);
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ assert.match(html,/prepareVillageTerrain\(spawn,tiles-16\)/);
+});

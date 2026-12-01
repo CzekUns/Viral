@@ -72,7 +72,7 @@ test('new game chooses the hero before any player village or prefabricated city'
  assert.match(html,/function startHeroGame\(/);
  assert.match(html,/createGaiaVillage/);
  assert.match(html,/function beginFounding\(\)/);
- assert.match(html,/function previewFoundingAt\(p\)/);
+ assert.match(html,/function previewFoundingAt\(p,requestedTiles=16\)/);
  assert.match(html,/function confirmFounding\(\)/);
  assert.match(html,/function cancelFounding\(silent=false\)/);
  assert.match(html,/id="founding-tools" hidden/);
