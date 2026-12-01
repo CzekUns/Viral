@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('authentic.html'),css=read('ui/ffix.css'),icons=read('ui/icons.svg');
 test('UI assets are local and every referenced action icon exists',()=>{
- assert.match(html,/href="\.\/ui\/ffix\.css\?v=1"/);
+ assert.match(html,/href="\.\/ui\/ffix\.css\?v=2"/);
  assert.match(css,/url\("\.\/loading-art\.svg"\)/);
  assert.match(css,/url\("\.\/crystal\.svg"\)/);
  for(const name of ['menu','hand','gil','people','tile','house','found','warehouse','barracks','expansion','lumber','mine','focus','plus','minus','fullscreen','pause','play','reset','check','cancel','crystal','compass','palette'])
@@ -28,4 +28,17 @@ test('theme persists and HUD reads existing game state; download progress does n
  assert.match(html,/progress\.removeAttribute\('value'\)/);
  assert.match(html,/Math\.floor\(loaded\/total\*100\)/);
  assert.match(css,/min-height:44px/);
+});
+
+test('city overlays share the FFIX palette while original projection and camera remain intact',()=>{
+ assert.match(icons,/id="city"/);
+ assert.match(css,/#city-labels \.city-label\s*\{/);
+ assert.match(css,/#mother-city-shortcut\s*\{/);
+ assert.match(html,/id="mother-city-name"/);
+ assert.match(html,/landmarkForHero\(choice\)/);
+ assert.match(html,/cityMarkerScreenPoint\(projected,innerWidth,innerHeight,home\)/);
+ assert.match(html,/town\.pin\.dataset\.glyph!==glyph/);
+ assert.match(html,/if\(marker\.offscreen\)town\.pin\.textContent=marker\.arrow/);
+ assert.match(html,/findOriginalCitySpawn\(landmark\.bounds,onGround,terrainAt,canSpawnWalk\)/);
+ assert.match(html,/\$\('mother-city-shortcut'\)\.onclick=\(\)=>focusMotherCity\(\)/);
 });

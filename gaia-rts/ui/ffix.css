@@ -83,3 +83,41 @@ button:not(:disabled):active,button.active{background:linear-gradient(180deg,var
 #orientation-warning{background:#090d16;color:#fffef3}
 @media(max-height:430px){.menu-card{padding:9px 13px}.menu-options button,.hero-list button{font-size:12px;min-height:44px}.hero-list button{min-height:54px}.hero-list button strong{font-size:13px}.hero-list button small{font-size:10px}.menu-head h2{font-size:19px}.menu-label{margin:8px 0 5px}.title-mark{height:42dvh}.title-options button{font-size:15px}.loading-status{padding:7px 10px}#founding-tools button{min-height:44px}}
 @media(max-width:650px){#ffix-hud{gap:6px;padding:4px 7px;font-size:11px}#ffix-hud .ui-icon{width:15px;height:15px}#founding-tools{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.menu-options button{gap:4px;padding:5px}.menu-options .ui-icon{width:17px;height:17px}}
+
+/* City miniature interface, shared by Normal and Classic themes. */
+#city-labels{z-index:42;pointer-events:none}
+#city-labels .city-label{
+ position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;
+ pointer-events:none;max-width:180px;min-height:0;padding:3px 7px 3px 4px;white-space:nowrap;
+ border:1px solid var(--ui-edge);border-radius:4px;background:var(--ui-surface);
+ color:var(--ui-light);box-shadow:var(--ui-small-frame);font:600 12px/1.2 var(--ui-font);
+ text-shadow:0 1px 2px #111;
+}
+.city-label .city-pin{
+ display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:3px;
+ border:1px solid #d6e0e688;background:#17203188;color:#fff4bc;font:700 16px/1 var(--ui-font)
+}
+.city-pin .ui-icon{width:17px;height:17px}
+#city-labels .city-label.home{border:2px solid var(--ui-accent);color:#fff3bd;box-shadow:var(--ui-small-frame),0 0 5px #f4de7a55}
+#city-labels .city-label.home .city-pin{border-color:var(--ui-accent)}
+#city-labels .city-label.offscreen{border-style:dashed}
+#city-labels .city-label.offscreen .city-pin{color:#fff4be;background:#26344c}
+#city-labels .city-label[data-source="regional-anchor"] .city-name::after{content:" *";color:var(--ui-accent)}
+#mother-city-shortcut{
+ position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:46;
+ display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 10px;
+ background:var(--ui-surface);border:2px solid var(--ui-edge);border-radius:5px;
+ color:var(--ui-light);box-shadow:var(--ui-frame);font-family:var(--ui-font);text-align:left;
+}
+#mother-city-shortcut .ui-icon{width:24px;height:24px}
+#mother-city-shortcut .city-focus-icon{width:18px;height:18px;opacity:.85}
+.mother-city-copy{display:grid;gap:2px;line-height:1.05}
+.mother-city-copy small{color:var(--ui-accent);font-size:10px;font-weight:500}
+.mother-city-copy strong{font-size:13px;font-weight:700}
+#mother-city-shortcut[data-source="regional-anchor"] .mother-city-copy small::after{content:" · provv."}
+.hero-list button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:8px 7px 7px 26px}
+.hero-list button small{margin-top:0}
+.hero-origin{display:flex;align-items:center;gap:4px;color:var(--ui-accent);font-size:10px;line-height:1.1}
+.hero-origin .ui-icon{width:14px;height:14px}
+.hero-origin.provisional{color:var(--ui-muted)}
+@media(max-height:430px){.hero-list button{min-height:66px;padding:5px 6px 5px 24px}.hero-origin{font-size:9px}#mother-city-shortcut{min-height:44px;padding:4px 8px;gap:6px}.city-label .city-pin{width:18px;height:18px}.city-pin .ui-icon{width:15px;height:15px}}

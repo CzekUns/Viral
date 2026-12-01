@@ -109,20 +109,12 @@ button:disabled{opacity:.40}
  .menu-label{margin:8px 0 5px}
 }
 </style>
-<link rel="stylesheet" href="./ui/ffix.css?v=1">
-<style>
-#city-labels{z-index:42;pointer-events:none}
-#city-labels .city-label{pointer-events:none;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;min-height:0;padding:5px 9px;border:1px solid #e1cc91;border-radius:6px;background:#17261ff2;color:#fff4d2;box-shadow:0 2px 6px #000b;font:bold 12px Georgia,serif}
-.city-label .city-pin{display:grid;place-items:center;flex:none;width:24px;height:24px;border:1px solid #e8c879;border-radius:50%;background:#665634;color:#ffefb6;font-size:16px}
-#city-labels .city-label.home{border:2px solid #ffdc80;background:#282719f5}
-#city-labels .city-label.offscreen{border-style:dashed}
-#mother-city-shortcut{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:46;display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;border:2px solid #d5bd85;border-radius:6px;background:#17261ff2;color:#ffebba;font:bold 12px Georgia,serif;box-shadow:0 3px 8px #0008}
-</style>
+<link rel="stylesheet" href="./ui/ffix.css?v=2">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="viewport" aria-label="Gaia tridimensionale"></canvas>
 <div id="city-labels" aria-label="Segnalini delle città di Gaia"></div>
-<button id="mother-city-shortcut" type="button" hidden aria-label="Centra città madre"></button>
+<button id="mother-city-shortcut" type="button" hidden aria-label="Centra città madre"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui/icons.svg#city"></use></svg><span class="mother-city-copy"><small>Città madre</small><strong id="mother-city-name">—</strong></span><svg class="ui-icon city-focus-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./ui/icons.svg#focus"></use></svg></button>
 <button id="menu-toggle" type="button" aria-label="Apri menu partita" aria-controls="menu" aria-expanded="false">☰</button>
 <div id="mobileRtsPad" role="group" aria-label="Controlli touchscreen Seven Kingdoms">
  <button id="touchControlsToggle" type="button" aria-controls="touchJoystick touchModifier"
@@ -189,7 +181,7 @@ button:disabled{opacity:.40}
 <div id="new-game" hidden>
  <div class="menu-card">
   <div class="menu-head"><h2>Nuova partita · scegli l'eroe</h2><span>GAIA RTS</span></div>
-  <p class="menu-footnote">Comincerai vicino a una città legata al personaggio, quando la sua posizione è mappata. Nessun villaggio o edificio iniziale.</p>
+  <p class="menu-footnote">Scegli un eroe e il suo riferimento su Gaia. Le origini ancora da mappare utilizzano una città di partenza provvisoria. Il tuo villaggio nasce soltanto dopo la fondazione.</p>
   <div id="hero-list" class="hero-list"></div>
   <p id="new-game-status">Scegli il personaggio con cui iniziare.</p>
  </div>
@@ -227,7 +219,7 @@ function iconLabel(button,icon,label){
  button.dataset.uiIcon=icon;button.replaceChildren(uiIcon(icon),span);
 }
 const stripIcon=text=>text.trim().replace(/^[^\p{L}\p{N}]+\s*/u,'');
-const actionIcons={found:'found',house:'house',warehouse:'warehouse',barracks:'barracks',expansion:'expansion',lumber:'lumber',mine:'mine',focus:'focus','focus-city':'focus','zoom-in':'plus','zoom-out':'minus',fullscreen:'fullscreen',pause:'pause','new-game':'reset'};
+const actionIcons={found:'found',house:'house',warehouse:'warehouse',barracks:'barracks',expansion:'expansion',lumber:'lumber',mine:'mine',focus:'focus','focus-city':'city','zoom-in':'plus','zoom-out':'minus',fullscreen:'fullscreen',pause:'pause','new-game':'reset'};
 for(const button of document.querySelectorAll('[data-action]')){const icon=actionIcons[button.dataset.action];if(icon)iconLabel(button,icon,stripIcon(button.textContent))}
 for(const button of document.querySelectorAll('[data-house-preview],[data-house-style]'))iconLabel(button,'house',stripIcon(button.textContent));
 $('menu-toggle').replaceChildren(uiIcon('menu'));
@@ -534,9 +526,10 @@ function setCity(name,rawX,rawZ,side){
  if(!bounds){
   mesh=new THREE.Group();mesh.position.copy(p);scene.add(mesh);
  }
- const label=document.createElement('span');label.className='city-label';label.hidden=true;
- const pin=document.createElement('span');pin.className='city-pin';pin.textContent='♜';
- const title=document.createElement('span');title.textContent=name;
+ const label=document.createElement('span');label.className='city-label';label.hidden=true;label.dataset.source=source;
+ const pin=document.createElement('span');pin.className='city-pin';pin.setAttribute('aria-hidden','true');
+ pin.append(uiIcon('city'));
+ const title=document.createElement('span');title.className='city-name';title.textContent=name;
  label.append(pin,title);label.title=source==='regional-anchor'?name+' · riferimento geografico provvisorio':name;
  $('city-labels').append(label);
  towns.push({name,p,side,mesh,label,pin,title,source,bounds,progress:0,radius:.22});return true;
@@ -547,9 +540,12 @@ function updateCityLabels(){
  const shortcut=$('mother-city-shortcut');
  shortcut.hidden=!playing||!mother;
  if(playing&&mother){
-  const caption='♜ Città madre: '+mother.name;
-  if(shortcut.textContent!==caption)shortcut.textContent=caption;
+  const caption=mother.name;
+  if($('mother-city-name').textContent!==caption)$('mother-city-name').textContent=caption;
+  shortcut.dataset.source=mother.source;
   shortcut.title=mother.source==='regional-anchor'?'Centra riferimento geografico provvisorio':'Centra '+mother.name;
+  const aria='Centra città madre: '+mother.name+(mother.source==='regional-anchor'?' (riferimento provvisorio)':'');
+  if(shortcut.getAttribute('aria-label')!==aria)shortcut.setAttribute('aria-label',aria);
  }
  for(const town of towns){
   const home=town===mother;
@@ -563,8 +559,13 @@ function updateCityLabels(){
   town.label.style.left=marker.x+'px';town.label.style.top=marker.y+'px';
   town.label.classList.toggle('home',home);
   town.label.classList.toggle('offscreen',marker.offscreen);
-  town.pin.textContent=marker.offscreen?marker.arrow:'♜';
-  town.title.textContent=town.name;
+  // Update only on a change of direction, not on every rendered frame.
+  const glyph=marker.offscreen?marker.arrow:'city';
+  if(town.pin.dataset.glyph!==glyph){
+   town.pin.dataset.glyph=glyph;
+   if(marker.offscreen)town.pin.textContent=marker.arrow;
+   else town.pin.replaceChildren(uiIcon('city'));
+  }
  }
 }
 $('mother-city-shortcut').onclick=()=>focusMotherCity();
@@ -663,7 +664,12 @@ function showNewGame(){
   button.type='button';button.dataset.hero=choice.id;
   const strong=document.createElement('strong');strong.textContent=choice.name;
   const small=document.createElement('small');small.textContent=choice.home;
-  button.append(strong,small);
+  const origin=document.createElement('span');origin.className='hero-origin';
+  const landmark=landmarkForHero(choice);
+  const provisional=choice.home!==landmark;
+  origin.classList.toggle('provisional',provisional);
+  origin.append(uiIcon('city'),document.createTextNode((provisional?'Partenza: ':'Città madre: ')+landmark));
+  button.append(strong,small,origin);
   button.onclick=()=>startHeroGame(choice.id);
   list.append(button);
  }
