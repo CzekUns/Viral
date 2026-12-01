@@ -21,3 +21,8 @@ Si è poi scelto di adattare la camera a isometria classica. Il passaggio inizia
 
 ## Test e stato
 `tests/house-sprites.test.mjs`, `tests/house-preview-layout.test.mjs`, `tests/village-builder.test.mjs`. Commit rilevanti: 6061774e531c (blockout), 6ac56a7ef06b (atlante), c5c3e3dd49f4 (2×2 e clipping). Dodici case integrate; non tutte singolarmente approvate sul dispositivo. Magazzini/caserme restano prototipi geometrici: non confonderli con i nuovi sprite né con le miniature 3D.
+
+## Lindblum V01
+- Nuovo atlante `assets/buildings/lindblum-atlas-12.webp`, 1024×960, celle 256×320, alpha ripulita e punta inferiore normalizzata. Identità pietra calda, rame verde e meccanica.
+- Le prime tre celle sono abitazioni cicliche da 2×2; le altre nove sono edifici speciali, per ora visibili nell'anteprima dedicata su lotti reali 2×2. Non sostituiscono ancora magazzini/caserme geometrici, che hanno footprint diversi. Verifica visiva Android e allineamento effettivo ancora necessari.
+- Menu: Confronta 12 edifici Lindblum. La camera, i personaggi e la griglia non sono stati modificati.
