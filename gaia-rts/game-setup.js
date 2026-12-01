@@ -18,6 +18,16 @@ export const CITY_ANCHORS=Object.freeze({
 // Buildable cells for a 16x16 village: Lindblum 160, Alexandria 208,
 // Burmecia 244. Surveyed positions are tactical footholds, NOT the canonical
 // centres of the original FFIX cities.
+// Original GLB Object-material components, isolated by welded positions and
+// overlapping footprint. Identifications are visual/geographic, not mesh names.
+// The old CITY_ANCHORS remain regional fallback references only.
+export const ORIGINAL_CITY_MINIATURES=Object.freeze({
+ Alexandria:{component:0,min:{x:-1289.22,y:26.29,z:-714.49},max:{x:-1268.00,y:43.06,z:-693.79}},
+ Lindblum:{component:2,min:{x:-903.40,y:27.05,z:-1093.45},max:{x:-889.81,y:40.61,z:-1081.38}},
+ Burmecia:{component:25,min:{x:-967.27,y:2.77,z:-715.70},max:{x:-955.13,y:12.79,z:-700.62}},
+ Treno:{component:31,min:{x:-1287.96,y:26.07,z:-967.76},max:{x:-1272.00,y:28.62,z:-951.32}}
+});
+export const landmarkForHero=hero=>hero?.landmark||hero?.anchor;
 export const SURVEYED_FOUNDING_SITES=Object.freeze({
  Lindblum:{x:-963.18,z:-797.21},
  Alexandria:{x:-1175.35,z:-974.65},
@@ -38,7 +48,7 @@ export const HEROES=Object.freeze([
  {id:'garnet',name:'Garnet',asset:'01_Playable_Characters/Garnet___Dagger__303110.glb',match:'garnet',anchor:'Alexandria',home:'Alexandria'},
  {id:'eiko',name:'Eiko',asset:'01_Playable_Characters/Eiko__312357.glb',match:'eiko',anchor:'Lindblum',home:'Madain Sari (ancora da mappare: spawn provvisorio presso Lindblum)'},
  {id:'quina',name:'Quina',asset:'01_Playable_Characters/Quina__303111.glb',match:'quina',anchor:'Lindblum',home:"Palude dei Qu (zona provvisoria presso Lindblum)"},
- {id:'amarant',name:'Amarant',asset:'01_Playable_Characters/Amarant__310757.glb',match:'amarant',anchor:'Alexandria',home:'Treno (zona provvisoria presso Alexandria)'}
+ {id:'amarant',name:'Amarant',asset:'01_Playable_Characters/Amarant__310757.glb',match:'amarant',anchor:'Alexandria',landmark:'Treno',home:'Treno'}
 ]);
 export const NEUTRAL_ASSETS=Object.freeze({
  Lindblum:[
@@ -98,4 +108,34 @@ export function cityMarkerScreenPoint(ndc,width,height,home=false){
  const angle=Math.atan2(dy,dx);
  return {x:Math.max(left,Math.min(right,cx+dx*factor)),y:Math.max(top,Math.min(bottom,cy+dy*factor)),
   offscreen:true,arrow:arrows[(Math.round(angle/(Math.PI/4))+8)%8]};
+}
+
+// Search OUTSIDE the physical 3D miniature, not around an arbitrary center.
+// Keep the hero on terrain next to the model's nearest usable perimeter.
+export const LANDMARK_CLEARANCES=Object.freeze([.24,.36,.48,.72,1,1.4,1.9,2.5,3.2,4,5,6.5,8,10,12]);
+export function findOriginalCitySpawn(bounds,getGround,terrainAt,canWalk){
+ if(!bounds?.min||!bounds?.max)return null;
+ const {min,max}=bounds,cx=(min.x+max.x)/2,cz=(min.z+max.z)/2;
+ for(const clearance of LANDMARK_CLEARANCES){
+  const x0=min.x-clearance,x1=max.x+clearance,z0=min.z-clearance,z1=max.z+clearance;
+  const nx=Math.max(2,Math.ceil((x1-x0)/.4)),nz=Math.max(2,Math.ceil((z1-z0)/.4));
+  const points=[];
+  for(let i=0;i<=nx;i++){const x=x0+(x1-x0)*i/nx;points.push({x,z:z1},{x,z:z0})}
+  for(let i=1;i<nz;i++){const z=z0+(z1-z0)*i/nz;points.push({x:x1,z},{x:x0,z})}
+  // Prefer a side facing the camera, with short distance from the entrance area.
+  points.sort((a,b)=>(b.x+b.z-a.x-a.z)*.35+
+   Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz));
+  let secondary=null;
+  for(const {x,z} of points){
+   const area=terrainAt(x,z);
+   if(!area||['mare','acqua'].includes(area.kind))continue;
+   const land=getGround(x,z);
+   if(!land||!Number.isFinite(land.y)||!canWalk(x,z,land))continue;
+   const pos={x,y:land.y,z};
+   if(area.buildable)return pos;
+   secondary??=pos;
+  }
+  if(secondary)return secondary;
+ }
+ return null;
 }

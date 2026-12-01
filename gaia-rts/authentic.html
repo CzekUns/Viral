@@ -210,7 +210,7 @@ import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-2x2-v5';
 import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findCitySideSpawn,cityMarkerScreenPoint} from './game-setup.js?v=city-markers-v5';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findCitySideSpawn,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn} from './game-setup.js?v=original-miniatures-v6';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
@@ -493,7 +493,7 @@ function clearUnits(){
  for(const u of units)scene.remove(u.g);
  units=[];selected.clear();hero=null;chosenHero=null;activeBuild=null;joystick={x:0,y:0};
  sevenControls?.reset();cameraFollowsHero=true;
- for(const c of towns)scene.remove(c.mesh);
+ for(const c of towns)if(c.mesh)scene.remove(c.mesh);
  towns=[];$('city-labels').replaceChildren();$('mother-city-shortcut').hidden=true;unitID=0;ready=false;gameStarted=false;
 }
 function setCity(name,rawX,rawZ,side){
@@ -503,12 +503,19 @@ function setCity(name,rawX,rawZ,side){
  const normalize=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const key=normalize(name);
  world?.traverse(o=>{if(!cityObject&&[key,'city'+key,key+'city','town'+key,key+'town'].includes(normalize(o.name)))cityObject=o});
- let where=toWorld(rawX,rawZ),source='regional-anchor';
- if(cityObject){
-  const box=new THREE.Box3().setFromObject(cityObject);
-  if(!box.isEmpty()){const c=box.getCenter(new THREE.Vector3());where={x:c.x,z:c.z};source='named-model'}
+ let where=toWorld(rawX,rawZ),source='regional-anchor',bounds=null;
+ const original=ORIGINAL_CITY_MINIATURES[name];
+ const hasOriginalMesh=worldMeshes.some(o=>/Object-material/i.test(o.name+' '+(Array.isArray(o.material)?o.material.map(m=>m?.name).join(' '):o.material?.name||'')));
+ if(original&&hasOriginalMesh){
+  const lo=toWorld(original.min.x,original.min.z),hi=toWorld(original.max.x,original.max.z);
+  bounds=new THREE.Box3(new THREE.Vector3(lo.x,(original.min.y-mapInfo.originalCenter.y)*mapInfo.scale,lo.z),new THREE.Vector3(hi.x,(original.max.y-mapInfo.originalCenter.y)*mapInfo.scale,hi.z));
+  const c=bounds.getCenter(new THREE.Vector3());where={x:c.x,z:c.z};source='original-geometry';
  }
- let p=onGround(where.x,where.z);
+ if(!bounds&&cityObject){
+  const box=new THREE.Box3().setFromObject(cityObject);
+  if(!box.isEmpty()){bounds=box;const c=box.getCenter(new THREE.Vector3());where={x:c.x,z:c.z};source='named-model'}
+ }
+ let p=bounds?new THREE.Vector3(where.x,bounds.min.y,where.z):onGround(where.x,where.z);
  if(!p){
   const site=findCitySideSpawn(where,onGround,terrainAt,(x,z)=>{const s=getSurface(x,z,true);return !!s&&s.slope<35});
   if(site)p=new THREE.Vector3(site.x,site.y,site.z);
@@ -521,20 +528,22 @@ function setCity(name,rawX,rawZ,side){
   }
  }
  if(!p)return false;
- const mesh=new THREE.Group(),marker=ring('#dac997',.22);mesh.add(marker);
- const pole=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.27),new THREE.MeshStandardMaterial({color:'#c8b999'}));pole.position.y=.135;mesh.add(pole);
- const banner=new THREE.Mesh(new THREE.PlaneGeometry(.18,.12),new THREE.MeshBasicMaterial({color:'#d0bc7d',side:THREE.DoubleSide}));banner.position.set(.085,.20,0);mesh.add(banner);
- mesh.position.copy(p);mesh.position.y+=.018;scene.add(mesh);
+ // The original city is already part of Gaia. Do not duplicate it with a flag
+ // or replace it with a synthetic landmark.
+ let mesh=null;
+ if(!bounds){
+  mesh=new THREE.Group();mesh.position.copy(p);scene.add(mesh);
+ }
  const label=document.createElement('span');label.className='city-label';label.hidden=true;
  const pin=document.createElement('span');pin.className='city-pin';pin.textContent='♜';
  const title=document.createElement('span');title.textContent=name;
  label.append(pin,title);label.title=source==='regional-anchor'?name+' · riferimento geografico provvisorio':name;
  $('city-labels').append(label);
- towns.push({name,p,side,mesh,label,pin,title,source,progress:0,radius:.22});return true;
+ towns.push({name,p,side,mesh,label,pin,title,source,bounds,progress:0,radius:.22});return true;
 }
 function updateCityLabels(){
  const playing=gameStarted&&$('new-game').hidden;
- const mother=towns.find(t=>t.name===chosenHero?.anchor);
+ const mother=towns.find(t=>t.name===landmarkForHero(chosenHero));
  const shortcut=$('mother-city-shortcut');
  shortcut.hidden=!playing||!mother;
  if(playing&&mother){
@@ -546,7 +555,8 @@ function updateCityLabels(){
   const home=town===mother;
   // Project the actual ground anchor. A fixed world-space height would fly
   // off the screen at maximum zoom. Overlay pins are not depth-tested.
-  const projected=town.p.clone().project(camera);
+  const anchor=town.p.clone();if(town.bounds)anchor.y=town.bounds.max.y+.06;
+  const projected=anchor.project(camera);
   const marker=playing?cityMarkerScreenPoint(projected,innerWidth,innerHeight,home):null;
   town.label.hidden=!marker;
   if(!marker)continue;
@@ -568,9 +578,23 @@ function canSpawnWalk(x,z,land){
  }
  return true;
 }
+function frameCityMiniature(town,actor=null){
+ cameraFollowsHero=false;
+ if(!town.bounds){view.target.copy(town.p);if(actor)view.target.lerp(actor.p,.5);view.span=actor?Math.min(MAX_ZOOM,Math.max(START_ZOOM,actor.p.distanceTo(town.p)*1.35+.8)):START_ZOOM;setCamera();return}
+ const box=town.bounds.clone();if(actor){box.expandByPoint(actor.p);box.expandByPoint(actor.p.clone().add(new THREE.Vector3(0,UNIT_WORLD_HEIGHT,0)))}
+ view.target.copy(box.getCenter(new THREE.Vector3()));
+ const right=new THREE.Vector3(Math.cos(view.yaw),0,-Math.sin(view.yaw));
+ const up=new THREE.Vector3(-Math.sin(view.yaw)*Math.sin(view.pitch),Math.cos(view.pitch),-Math.cos(view.yaw)*Math.sin(view.pitch));
+ let halfX=0,halfY=0;
+ for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+  const q=new THREE.Vector3(x,y,z).sub(view.target);halfX=Math.max(halfX,Math.abs(q.dot(right)));halfY=Math.max(halfY,Math.abs(q.dot(up)));
+ }
+ const aspect=Math.max(.2,innerWidth/Math.max(1,innerHeight));
+ view.span=Math.min(MAX_ZOOM,Math.max(START_ZOOM,2.45*halfY,2.45*halfX/aspect));setCamera();
+}
 function focusMotherCity(){
- const town=towns.find(t=>t.name===chosenHero?.anchor);if(!town)return;
- cameraFollowsHero=false;view.target.copy(town.p);view.span=START_ZOOM;setCamera();updateCityLabels();
+ const town=towns.find(t=>t.name===landmarkForHero(chosenHero));if(!town)return;
+ frameCityMiniature(town);updateCityLabels();
  flash(town.name+(town.source==='regional-anchor'?' · riferimento geografico provvisorio':''));
 }
 function newUnit(x,z,side,variantIndex,assetOverride=null){
@@ -661,8 +685,9 @@ async function startHeroGame(id){
   clearUnits();
   houseStyle=safeHouseStyle(choice.anchor);
   // Single coordinate source; named GLB landmarks take priority if available.
-  for(const [name,raw] of Object.entries(CITY_ANCHORS))setCity(name,raw.x,raw.z,0);
-  const landmark=towns.find(t=>t.name===choice.anchor);
+  const cityNames=new Set([...Object.keys(CITY_ANCHORS),...Object.keys(ORIGINAL_CITY_MINIATURES)]);
+  for(const name of cityNames){const raw=CITY_ANCHORS[name]||ORIGINAL_CITY_MINIATURES[name].min;setCity(name,raw.x,raw.z,0)}
+  const landmark=towns.find(t=>t.name===landmarkForHero(choice));
   if(!landmark)throw Error('Luogo di partenza non caricato');
   // Hero spawn only needs walkable ground. Founding remains a separate action
   // with the existing full 16×16 validation. Prefer the immediate city vicinity.
@@ -670,10 +695,10 @@ async function startHeroGame(id){
    SURVEYED_FOUNDING_SITES[choice.anchor],
    ...(SURVEYED_FOUNDING_ALTERNATIVES[choice.anchor]||[])
   ].filter(Boolean);
-  let pos=findCitySideSpawn(landmark.p,onGround,terrainAt,canSpawnWalk);
+  let pos=landmark.bounds?findOriginalCitySpawn(landmark.bounds,onGround,terrainAt,canSpawnWalk):findCitySideSpawn(landmark.p,onGround,terrainAt,canSpawnWalk);
   if(pos)pos=new THREE.Vector3(pos.x,pos.y,pos.z);
   const failures=[];
-  for(const rawSite of (pos?[]:surveyedSites)){
+  for(const rawSite of (pos||landmark.bounds?[]:surveyedSites)){
    const candidate=toWorld(rawSite.x,rawSite.z);
    const checked=validateVillageSite(candidate,onGround,terrainAt);
    if(!checked.ok){
@@ -687,7 +712,7 @@ async function startHeroGame(id){
   }
   // If the immediate surroundings are unsafe, retain validated founding-site fallback.
   if(!pos){
-   throw Error('Nessuna zona di partenza realmente edificabile nel GLB. '+
+   throw Error('Nessun terreno percorribile vicino alla miniatura di '+landmark.name+'. '+
     failures.join(' | '));
   }
   const actor=newUnit(pos.x,pos.z,1,0,model);
@@ -700,14 +725,11 @@ async function startHeroGame(id){
    localStorage.removeItem('gaia-rts-village-v1');
   }catch(_){}
   // Frame both hero and landmark on entry, even if a surveyed fallback was needed.
-  const distance=hero.p.distanceTo(landmark.p);
-  cameraFollowsHero=false;
-  view.target.copy(hero.p).lerp(landmark.p,.5);view.target.y+=.12;
-  view.span=Math.min(MAX_ZOOM,Math.max(START_ZOOM,distance*1.35+.8));setCamera();
+  frameCityMiniature(landmark,hero);
   $('new-game').hidden=true;
   $('loading').hidden=true;
   updateHUD();
-  flash(choice.name+' · '+choice.home+' · '+(distance<=4.6?'presso '+landmark.name:'zona sicura alternativa')+' · apri il menu per fondare');
+  flash(choice.name+' · '+choice.home+' · '+(landmark.bounds?'accanto alla miniatura di '+landmark.name:'riferimento regionale')+' · apri il menu per fondare');
   loadNeutralNeighbours(stamp,choice).catch(e=>console.warn('NPC neutrali non caricati',e));
  }catch(error){
   console.error(error);
@@ -716,7 +738,7 @@ async function startHeroGame(id){
  }finally{startingGame=false}
 }
 async function loadNeutralNeighbours(stamp,choice){
- const roster=NEUTRAL_ASSETS[choice.anchor]||[];
+ const roster=NEUTRAL_ASSETS[landmarkForHero(choice)]||[];
  for(let i=0;i<roster.length;i++){
   if(stamp!==sessionNumber||!hero)return;
   const def=roster[i];
@@ -728,7 +750,7 @@ async function loadNeutralNeighbours(stamp,choice){
    const p=nearGround(x,z,1.4);
    if(!p||Math.abs(p.y-hero.p.y)>.25)continue;
    const npc=newUnit(p.x,p.z,0,0,asset);
-   if(npc){npc.npcName=def.name;npc.home=choice.anchor}
+   if(npc){npc.npcName=def.name;npc.home=landmarkForHero(choice)}
    updateHUD();
   }catch(error){console.warn('NPC '+def.name+' non disponibile',error)}
  }

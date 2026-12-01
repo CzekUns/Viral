@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII,cityMarkerScreenPoint} from '../game-setup.js';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn} from '../game-setup.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../assets/catalog.json',import.meta.url),'utf8'));
 const files=new Set(catalog.models.map(o=>o.file));
@@ -17,7 +17,7 @@ test('new game offers all eight original FFIX heroes with authentic GLBs',()=>{
  assert.equal(chooseHero('does-not-exist'),null);
 });
 test('origins are explicitly provisional when not precisely mapped',()=>{
- for(const hero of HEROES.filter(h=>['vivi','eiko','quina','amarant'].includes(h.id)))
+ for(const hero of HEROES.filter(h=>['vivi','eiko','quina'].includes(h.id)))
   assert.match(hero.home,/provvisori|ancora da mappare/);
  assert.equal(chooseHero('steiner').anchor,'Alexandria');
  assert.equal(chooseHero('freya').anchor,'Burmecia');
@@ -77,9 +77,9 @@ test('city-side spawn uses immediate walkable ground rather than distant village
 test('new game uses immediate spawn first and still keeps surveyed fallback, visible city names and a city focus action',()=>{
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  assert.match(html,/findCitySideSpawn\(landmark\.p,onGround,terrainAt,canSpawnWalk\)/);
- assert.match(html,/for\(const rawSite of \(pos\?\[\]:surveyedSites\)\)/);
+ assert.match(html,/for\(const rawSite of \(pos\|\|landmark\.bounds\?\[\]:surveyedSites\)\)/);
  assert.match(html,/id="city-labels"/);assert.match(html,/data-action="focus-city"/);
- assert.match(html,/view\.target\.copy\(hero\.p\)\.lerp\(landmark\.p,\.5\)/);
+ assert.match(html,/frameCityMiniature\(landmark,hero\)/);
 });
 
 test('city markers remain screen-visible even at extreme zoom or outside depth range',()=>{
@@ -95,7 +95,26 @@ test('city markers remain screen-visible even at extreme zoom or outside depth r
 test('game has a permanent mother-city shortcut and ground-anchored overlay pins',()=>{
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  assert.match(html,/id="mother-city-shortcut"/);
- assert.match(html,/town\.p\.clone\(\)\.project\(camera\)/);
+ assert.match(html,/const projected=anchor\.project\(camera\)/);
  assert.match(html,/cityMarkerScreenPoint\(projected,innerWidth,innerHeight,home\)/);
  assert.match(html,/\$\('mother-city-shortcut'\)\.onclick=\(\)=>focusMotherCity\(\)/);
+});
+
+test('spawn is outside the actual miniature bounds and near its usable perimeter',()=>{
+ const box={min:{x:10,z:20},max:{x:20,z:30}};
+ const ground=(x,z)=>({x,y:0,z});
+ const terrain=()=>({kind:'pianura',buildable:true});
+ const pos=findOriginalCitySpawn(box,ground,terrain,(x,z)=>z>=30.2);
+ assert.ok(pos&&pos.z>=30.2&&pos.z<=30.25);
+ assert.equal(findOriginalCitySpawn(box,ground,()=>({kind:'mare'}),()=>true),null);
+ assert.equal(landmarkForHero(chooseHero('amarant')),'Treno');
+ assert.deepEqual(Object.keys(ORIGINAL_CITY_MINIATURES).sort(),['Alexandria','Burmecia','Lindblum','Treno']);
+});
+test('the original grouped model is the physical landmark, not a synthetic pole',()=>{
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ assert.match(html,/hasOriginalMesh=worldMeshes\.some/);
+ assert.match(html,/source='original-geometry'/);
+ assert.match(html,/findOriginalCitySpawn\(landmark\.bounds,onGround,terrainAt,canSpawnWalk\)/);
+ assert.match(html,/frameCityMiniature\(landmark,hero\)/);
+ assert.doesNotMatch(html,/const pole=new THREE\.Mesh\(new THREE\.CylinderGeometry\(\.012/);
 });
