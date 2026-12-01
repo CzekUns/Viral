@@ -163,10 +163,10 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
     if on=='1':
      for yy in range(2):
       for xx in range(2):
-       ix=((cy+3+k//3*2+yy)*iw+cx+4+n*8+k%3*2+xx)*3;canvas[ix:ix+3]=b'\\xff\\xff\\xff'
+       ix=((cy+3+k//3*2+yy)*iw+cx+4+n*8+k%3*2+xx)*3;canvas[ix:ix+3]=b'\xff\xff\xff'
  def chunk(t,data):return struct.pack('>I',len(data))+t+data+struct.pack('>I',binascii.crc32(t+data)&0xffffffff)
- raw=b''.join(b'\\x00'+canvas[y*iw*3:(y+1)*iw*3] for y in range(ih))
- png=b'\\x89PNG\\r\\n\\x1a\\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',iw,ih,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
+ raw=b''.join(b'\x00'+canvas[y*iw*3:(y+1)*iw*3] for y in range(ih))
+ png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',iw,ih,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
  encoded=base64.b64encode(png).decode()
  for pos in range(0,len(encoded),8000):print('GAIA_SHEET',encoded[pos:pos+8000])
  mesh=next(m for m in doc['meshes'] if m.get('name')=='Terrain-material')
