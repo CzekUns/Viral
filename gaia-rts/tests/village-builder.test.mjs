@@ -146,3 +146,10 @@ test('unreachable isolated safe islands are excluded from village owned tiles',(
  const west=valid.mask[8*16+1],east=valid.mask[8*16+14];
  assert.ok(west!==east,'only one continuous component is owned');
 });
+
+test('prepared 32x32 village holds 1024 tiles and expands with the same 16x16 lattice',()=>{
+ const scene=new Obj(),city=createGaiaVillage({THREE,scene,center:{x:0,z:0},getGround:floor,terrainAt:grass,tiles:32});
+ assert.equal(city.tileCount,1024);assert.equal(city.buildableTileCount,1024);
+ assert.equal(city.click('expansion',{x:2.1,z:0}).ok,true);
+ assert.equal(city.tileCount,1280);city.dispose();
+});

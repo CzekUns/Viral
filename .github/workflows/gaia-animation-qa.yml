@@ -9,6 +9,7 @@ on:
       - 'gaia-rts/procedural-animator.js'
       - 'gaia-rts/city-builder.js'
       - 'gaia-rts/terrain-zoning.js'
+      - 'gaia-rts/terrain-grading.js'
       - 'gaia-rts/village-builder.js'
       - 'gaia-rts/game-setup.js'
       - 'gaia-rts/seven-touch-controls.js'
@@ -24,6 +25,7 @@ on:
       - 'gaia-rts/procedural-animator.js'
       - 'gaia-rts/city-builder.js'
       - 'gaia-rts/terrain-zoning.js'
+      - 'gaia-rts/terrain-grading.js'
       - 'gaia-rts/village-builder.js'
       - 'gaia-rts/game-setup.js'
       - 'gaia-rts/seven-touch-controls.js'
@@ -50,6 +52,7 @@ jobs:
           node --check gaia-rts/procedural-animator.js
           node --check gaia-rts/city-builder.js
           node --check gaia-rts/terrain-zoning.js
+          node --check gaia-rts/terrain-grading.js
           node --check gaia-rts/village-builder.js
           node --check gaia-rts/game-setup.js
           node --check gaia-rts/seven-touch-controls.js

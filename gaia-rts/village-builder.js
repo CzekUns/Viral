@@ -75,13 +75,14 @@ export function validateVillageSite(center,getGround,terrainAt,{tiles=VILLAGE_TI
  return {ok:true,origin,height:heights[seed.z*tiles+seed.x],
   mask,heights,corners,validCount,firstCell:seed};
 }
-export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio',preview=false,houseTextures=null,houseStyle='alexandria'}){
+export function createGaiaVillage({THREE,scene,center,getGround,terrainAt,name='Nuovo villaggio',preview=false,houseTextures=null,houseStyle='alexandria',tiles=VILLAGE_TILES}){
  let currentHouseStyle=safeHouseStyle(houseStyle);
- const initial=validateVillageSite(center,getGround,terrainAt);
+ if(![16,32].includes(tiles))return {ok:false,reason:'Dimensione villaggio non valida'};
+ const initial=validateVillageSite(center,getGround,terrainAt,{tiles});
  if(!initial.ok)return {ok:false,...initial};
  const {origin}=initial;
  const group=new THREE.Group();group.name=name;scene.add(group);
- const districts=[{x:0,z:0,w:VILLAGE_TILES,h:VILLAGE_TILES,mask:initial.mask,heights:initial.heights,corners:initial.corners}];
+ const districts=[{x:0,z:0,w:tiles,h:tiles,mask:initial.mask,heights:initial.heights,corners:initial.corners}];
  const buildings=[],occupied=new Set(),resources=[];
  const material={
   field:new THREE.MeshStandardMaterial({color:'#7e9668',transparent:true,opacity:preview?.24:.45,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),

@@ -79,7 +79,7 @@ test('new game uses immediate spawn first and still keeps surveyed fallback, vis
  assert.match(html,/findCitySideSpawn\(landmark\.p,onGround,terrainAt,canSpawnWalk\)/);
  assert.match(html,/for\(const rawSite of \(pos\|\|landmark\.bounds\?\[\]:surveyedSites\)\)/);
  assert.match(html,/id="city-labels"/);assert.match(html,/data-action="focus-city"/);
- assert.match(html,/frameCityMiniature\(landmark,hero\)/);
+ assert.match(html,/view\.span=HERO_START_ZOOM;setCamera\(\)/);
 });
 
 test('city markers remain screen-visible even at extreme zoom or outside depth range',()=>{
@@ -115,7 +115,7 @@ test('the original grouped model is the physical landmark, not a synthetic pole'
  assert.match(html,/hasOriginalMesh=worldMeshes\.some/);
  assert.match(html,/source='original-geometry'/);
  assert.match(html,/findOriginalCitySpawn\(landmark\.bounds,onGround,terrainAt,canSpawnWalk\)/);
- assert.match(html,/frameCityMiniature\(landmark,hero\)/);
+ assert.match(html,/view\.span=HERO_START_ZOOM;setCamera\(\)/);
  assert.doesNotMatch(html,/const pole=new THREE\.Mesh\(new THREE\.CylinderGeometry\(\.012/);
 });
 
