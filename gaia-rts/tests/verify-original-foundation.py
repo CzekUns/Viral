@@ -141,14 +141,14 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
  model_center_x=(max(a['max'][0] for a in all_bounds)+min(a['min'][0] for a in all_bounds))/2
  model_center_z=(max(a['max'][2] for a in all_bounds)+min(a['min'][2] for a in all_bounds))/2
 
- def nearby(x,z):
+ def nearby(x,z,radius=3):
   triangles=[]
   for i in range(0,len(indices),3):
    ids=indices[i:i+3]
    P=[(positions[3*k],positions[3*k+1],positions[3*k+2]) for k in ids]
    loX=min(v[0] for v in P);hiX=max(v[0] for v in P)
    loZ=min(v[2] for v in P);hiZ=max(v[2] for v in P)
-   if hiX<x-3 or loX>x+3 or hiZ<z-3 or loZ>z+3:continue
+   if hiX<x-radius or loX>x+radius or hiZ<z-radius or loZ>z+radius:continue
    U=[(uv[2*k],uv[2*k+1]) for k in ids]
    a,b,c=P
    d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2])
@@ -216,3 +216,23 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
   assert count_plot(x,z)==0, f'Old {name} coordinates must stay rejected'
   print(f'Old {name} site correctly rejected (inverted UV source)')
  print('ORIGINAL GAIA GEOMETRY AND TEXTURE QA PASS')
+
+ # Audit the real Lindblum surrounding terrain with the JavaScript grading code.
+ import subprocess,base64
+ scale=1100/max_ext
+ model_center_y=(max(a['max'][1] for a in all_bounds)+min(a['min'][1] for a in all_bounds))/2
+ rawx,rawz=(-903.40-889.81)/2,(-1093.45-1081.38)/2
+ local=nearby(rawx,rawz,65)
+ def worldpos(p):return [(p[0]-model_center_x)*scale,(p[1]-model_center_y)*scale,(p[2]-model_center_z)*scale]
+ bounds={'min':dict(zip('xyz',worldpos([-903.40,27.05,-1093.45]))),'max':dict(zip('xyz',worldpos([-889.81,40.61,-1081.38])))}
+ obstacles=[]
+ for m in doc['meshes']:
+  if m.get('name') not in ['Object-material','River-material','Stream-material','Falls-material','RiverJoint-material']:continue
+  q=m['primitives'][0];v=read_accessor(q['attributes']['POSITION']);ix=read_accessor(q['indices'])
+  for i in range(0,len(ix),3):
+   pts=[worldpos(v[3*k:3*k+3]) for k in ix[i:i+3]]
+   x0=min(p[0] for p in pts);x1=max(p[0] for p in pts);z0=min(p[2] for p in pts);z1=max(p[2] for p in pts)
+   if x0>bounds['max']['x']+25 or x1<bounds['min']['x']-25 or z0>bounds['max']['z']+25 or z1<bounds['min']['z']-25:continue
+   obstacles.append([x0,z0,x1,z1])
+ data={'bounds':bounds,'triangles':[[worldpos(p)+list(u) for p,u in zip(P,U)] for P,U,*_ in local],'texture':base64.b64encode(b''.join(texture)).decode(),'w':W,'h':H,'sea':(1.6-model_center_y)*scale,'obstacles':obstacles}
+ subprocess.run(['node','gaia-rts/scripts/audit-actual-grading.mjs'],input=json.dumps(data),text=True,check=True)
