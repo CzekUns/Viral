@@ -93,16 +93,16 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
   ids={oi[t+k] for t in tris for k in range(3)}
   lo=[min(ov[i*3+k] for i in ids) for k in range(3)]
   hi=[max(ov[i*3+k] for i in ids) for k in range(3)]
-  pieces.append((lo,hi,len(tris)))
+  pieces.append((lo,hi,len(tris),tris))
  print('GAIA_COMPONENT_COUNT',len(pieces))
  # Merge components whose horizontal bounds overlap, e.g. a roof and wall.
  pp=list(range(len(pieces)))
  def pr(i):
   while pp[i]!=i:pp[i]=pp[pp[i]];i=pp[i]
   return i
- for i,(lo,hi,n) in enumerate(pieces):
+ for i,(lo,hi,n,_) in enumerate(pieces):
   for j in range(i):
-   a,b,_=pieces[j]
+   a,b,_,_=pieces[j]
    if all(lo[k]<=b[k]+.25 and hi[k]>=a[k]-.25 for k in (0,2)):
     pp[pr(i)]=pr(j)
  merged=defaultdict(list)
@@ -113,6 +113,62 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
   n=sum(p[2] for p in parts)
   if n>=30:
    print('GAIA_OBJECT',i,'tri',n,'parts',len(parts),'lo',*[round(v,2) for v in lo],'hi',*[round(v,2) for v in hi])
+ # Build a small authentic-texture contact sheet of the original object groups.
+ import base64,binascii
+ ou=read_accessor(op['attributes']['TEXCOORD_0'])
+ imgid=doc['textures'][doc['materials'][op['material']]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']
+ bv=doc['bufferViews'][doc['images'][imgid]['bufferView']]
+ ow,oh,ot=load_png_rgba(glb[binary_start+bv['byteOffset']:binary_start+bv['byteOffset']+bv['byteLength']])
+ candidates=[(i,parts) for i,parts in enumerate(merged.values()) if sum(p[2] for p in parts)>=30]
+ tw,th=104,104
+ iw,ih=tw*6,th*math.ceil(len(candidates)/6)
+ canvas=bytearray([36,43,39]*(iw*ih))
+ for cell,(cid,parts) in enumerate(candidates):
+  triangles=[t for p in parts for t in p[3]]
+  projected={}
+  for t in triangles:
+   for j in range(3):
+    i=oi[t+j]
+    if i in projected:continue
+    x,y,z=ov[i*3:i*3+3]
+    projected[i]=((x-z)/math.sqrt(2),(x+z)/math.sqrt(6)-y*math.sqrt(2/3),(x+y+z)/math.sqrt(3))
+  lx=min(p[0] for p in projected.values());hx=max(p[0] for p in projected.values())
+  ly=min(p[1] for p in projected.values());hy=max(p[1] for p in projected.values())
+  scale=min(92/max(.01,hx-lx),86/max(.01,hy-ly))
+  pp={i:((x-(lx+hx)/2)*scale+tw/2,(y-(ly+hy)/2)*scale+th/2+5,z) for i,(x,y,z) in projected.items()}
+  depths=[-float('inf')]*(tw*th);cx=cell%6*tw;cy=cell//6*th
+  for t in triangles:
+   ids=[oi[t+k] for k in range(3)]
+   a,b,c=[pp[i] for i in ids]
+   den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+   if abs(den)<1e-8:continue
+   for py in range(max(0,math.floor(min(a[1],b[1],c[1]))),min(th,math.ceil(max(a[1],b[1],c[1]))+1)):
+    for px in range(max(0,math.floor(min(a[0],b[0],c[0]))),min(tw,math.ceil(max(a[0],b[0],c[0]))+1)):
+     x,y=px+.5,py+.5
+     aa=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/den
+     bb=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/den
+     cc=1-aa-bb
+     if min(aa,bb,cc)<-1e-5:continue
+     depth=aa*a[2]+bb*b[2]+cc*c[2];ix=py*tw+px
+     if depth<depths[ix]:continue
+     u=sum(w*ou[2*i] for w,i in zip((aa,bb,cc),ids));v=sum(w*ou[2*i+1] for w,i in zip((aa,bb,cc),ids))
+     col=ot[min(oh-1,int(v%1*oh))][4*min(ow-1,int(u%1*ow)):][:4]
+     if col[3]<100:continue
+     depths[ix]=depth
+     dst=((cy+py)*iw+cx+px)*3;canvas[dst:dst+3]=col[:3]
+  # label each thumbnail using a simple 3x5 digit font.
+  digits=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111']
+  for n,ch in enumerate(str(cid)):
+   for k,on in enumerate(digits[int(ch)]):
+    if on=='1':
+     for yy in range(2):
+      for xx in range(2):
+       ix=((cy+3+k//3*2+yy)*iw+cx+4+n*8+k%3*2+xx)*3;canvas[ix:ix+3]=b'\\xff\\xff\\xff'
+ def chunk(t,data):return struct.pack('>I',len(data))+t+data+struct.pack('>I',binascii.crc32(t+data)&0xffffffff)
+ raw=b''.join(b'\\x00'+canvas[y*iw*3:(y+1)*iw*3] for y in range(ih))
+ png=b'\\x89PNG\\r\\n\\x1a\\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',iw,ih,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
+ encoded=base64.b64encode(png).decode()
+ for pos in range(0,len(encoded),8000):print('GAIA_SHEET',encoded[pos:pos+8000])
  mesh=next(m for m in doc['meshes'] if m.get('name')=='Terrain-material')
  prim=mesh['primitives'][0];positions=read_accessor(prim['attributes']['POSITION'])
  uv=read_accessor(prim['attributes']['TEXCOORD_0']);indices=read_accessor(prim['indices'])
