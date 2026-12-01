@@ -62,14 +62,21 @@ export const NEUTRAL_ASSETS=Object.freeze({
 });
 export const assetUrl=rel=>'./assets/all/'+rel.split('/').map(encodeURIComponent).join('/');
 export function chooseHero(id){return HEROES.find(h=>h.id===id)||null}
-export function findHeroStart(anchor,getGround,terrainAt){
+export function findHeroStart(anchor,getGround,terrainAt,{radii=[2,3,4,5.5,7,9,12,16,20],samples=24,accept=(area)=>area?.buildable}={}){
  if(!anchor)return null;
- for(const radius of [2,3,4,5.5,7,9,12,16,20]){
-  for(let k=0;k<24;k++){
-   const a=2*Math.PI*k/24,x=anchor.x+Math.cos(a)*radius,z=anchor.z+Math.sin(a)*radius;
+ for(const radius of radii){
+  for(let k=0;k<samples;k++){
+   const a=2*Math.PI*k/samples,x=anchor.x+Math.cos(a)*radius,z=anchor.z+Math.sin(a)*radius;
    const land=getGround(x,z),area=terrainAt(x,z);
-   if(land&&area?.buildable)return {x,y:land.y,z};
+   if(land&&Number.isFinite(land.y)&&accept(area,land,x,z))return {x,y:land.y,z};
   }
  }
  return null;
+}
+
+// Tactical distances in scaled WORLD units, not original GLB coordinates.
+export const CITY_SPAWN_RADII=Object.freeze(Array.from({length:36},(_,i)=>(i+3)*.12));
+export function findCitySideSpawn(anchor,getGround,terrainAt,canWalk){
+ return findHeroStart(anchor,getGround,terrainAt,{radii:CITY_SPAWN_RADII,samples:48,
+  accept:(area,land,x,z)=>!!area&& !['mare','acqua'].includes(area.kind)&&canWalk(x,z,land)});
 }

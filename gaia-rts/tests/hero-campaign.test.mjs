@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart} from '../game-setup.js';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII} from '../game-setup.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../assets/catalog.json',import.meta.url),'utf8'));
 const files=new Set(catalog.models.map(o=>o.file));
@@ -62,4 +62,22 @@ test('RAW glTF UV-surveyed founding places are close to, but off, the steep symb
   assert.ok(Math.hypot(site.x-anchor.x,site.z-anchor.z)<90,'near region but not a fantasy canonical city coordinate');
   assert.ok(alt.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)));
  }
+});
+
+test('city-side spawn uses immediate walkable ground rather than distant village plots',()=>{
+ const anchor={x:100,z:200};
+ const ground=(x,z)=>({x,y:0,z});
+ const terrain=(x,z)=>({kind:x<100?'mare':'foresta',buildable:false});
+ const start=findCitySideSpawn(anchor,ground,terrain,(x,z)=>x>=100.34);
+ assert.ok(start);
+ assert.ok(Math.hypot(start.x-anchor.x,start.z-anchor.z)<=CITY_SPAWN_RADII[0]+1e-8);
+ assert.equal(findCitySideSpawn(anchor,ground,()=>({kind:'mare'}),()=>true),null);
+ assert.equal(findCitySideSpawn(anchor,ground,terrain,()=>false),null);
+});
+test('new game uses immediate spawn first and still keeps surveyed fallback, visible city names and a city focus action',()=>{
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ assert.match(html,/findCitySideSpawn\(landmark\.p,onGround,terrainAt,canSpawnWalk\)/);
+ assert.match(html,/for\(const rawSite of \(pos\?\[\]:surveyedSites\)\)/);
+ assert.match(html,/id="city-labels"/);assert.match(html,/data-action="focus-city"/);
+ assert.match(html,/view\.target\.copy\(hero\.p\)\.lerp\(landmark\.p,\.5\)/);
 });
