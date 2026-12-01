@@ -116,26 +116,74 @@ export const LANDMARK_CLEARANCES=Object.freeze([.24,.36,.48,.72,1,1.4,1.9,2.5,3.
 export function findOriginalCitySpawn(bounds,getGround,terrainAt,canWalk){
  if(!bounds?.min||!bounds?.max)return null;
  const {min,max}=bounds,cx=(min.x+max.x)/2,cz=(min.z+max.z)/2;
+ // min.y is the audited physical base of the original miniature, in world
+ // coordinates, not sea level or the middle of its roof.
+ const baseY=Number.isFinite(min.y)?min.y:null;
+ const terraceTolerance=.65;
+ let fallback=null;
  for(const clearance of LANDMARK_CLEARANCES){
   const x0=min.x-clearance,x1=max.x+clearance,z0=min.z-clearance,z1=max.z+clearance;
   const nx=Math.max(2,Math.ceil((x1-x0)/.4)),nz=Math.max(2,Math.ceil((z1-z0)/.4));
   const points=[];
   for(let i=0;i<=nx;i++){const x=x0+(x1-x0)*i/nx;points.push({x,z:z1},{x,z:z0})}
   for(let i=1;i<nz;i++){const z=z0+(z1-z0)*i/nz;points.push({x:x1,z},{x:x0,z})}
-  // Prefer a side facing the camera, with short distance from the entrance area.
-  points.sort((a,b)=>(b.x+b.z-a.x-a.z)*.35+
-   Math.hypot(a.x-cx,a.z-cz)-Math.hypot(b.x-cx,b.z-cz));
-  let secondary=null;
+  const candidates=[];
   for(const {x,z} of points){
+   const land=getGround(x,z);
+   if(!land||!Number.isFinite(land.y))continue;
    const area=terrainAt(x,z);
    if(!area||['mare','acqua'].includes(area.kind))continue;
-   const land=getGround(x,z);
-   if(!land||!Number.isFinite(land.y)||!canWalk(x,z,land))continue;
-   const pos={x,y:land.y,z};
-   if(area.buildable)return pos;
-   secondary??=pos;
+   const elevationError=baseY===null?0:Math.abs(land.y-baseY);
+   // Prefer the same terrace over a closer lowland point. Prefer buildable
+   // land only as a secondary factor: walking and founding are different.
+   const score=elevationError*8+clearance+(area.buildable?0:.15)
+    +Math.hypot(x-cx,z-cz)*.02-(x-cx+z-cz)*.005;
+   candidates.push({x,y:land.y,z,elevationError,score,land});
   }
-  if(secondary)return secondary;
+  candidates.sort((a,b)=>a.score-b.score);
+  for(const candidate of candidates){
+   if(fallback&&candidate.score>=fallback.score&&candidate.elevationError>terraceTolerance)continue;
+   if(!canWalk(candidate.x,candidate.z,candidate.land))continue;
+   const pos={x:candidate.x,y:candidate.y,z:candidate.z};
+   if(candidate.elevationError<=terraceTolerance)return pos;
+   if(!fallback||candidate.score<fallback.score)fallback={pos,score:candidate.score};
+   break;
+  }
  }
- return null;
+ return fallback?.pos||null;
+}
+
+// A single authoritative land sample for all actors. A city planning overlay
+// must never substitute an averaged tile altitude for the original terrain.
+export function walkableSurface(x,z,getGround,terrainAt,getSurface,maxSlope=58){
+ const p=getGround(x,z);
+ if(!p||!Number.isFinite(p.y))return null;
+ const area=terrainAt(x,z),surface=getSurface(x,z);
+ if(!area||!surface||['mare','acqua'].includes(area.kind)||!Number.isFinite(surface.slope)||surface.slope>=maxSlope)return null;
+ return p;
+}
+export function canTraverseStep(from,to,maxSlope=58){
+ if(!from||!to||![from.x,from.y,from.z,to.x,to.y,to.z].every(Number.isFinite))return false;
+ const horizontal=Math.hypot(to.x-from.x,to.z-from.z);
+ // Allow continuous slopes, but never a discontinuous cliff or a jump.
+ const maxRise=Math.tan(maxSlope*Math.PI/180)*horizontal+.008;
+ return Math.abs(to.y-from.y)<=Math.min(.08,maxRise);
+}
+export function hasWalkableExit(start,sampleGround,{distance=.30,step=.03,maxSlope=58}={}){
+ if(!start||!sampleGround)return false;
+ const pass=[];
+ const steps=Math.ceil(distance/step);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;let previous=start,ok=true;
+  for(let j=1;j<=steps;j++){
+   const r=distance*j/steps;
+   const next=sampleGround(start.x+Math.cos(a)*r,start.z+Math.sin(a)*r);
+   if(!next||!canTraverseStep(previous,next,maxSlope)){ok=false;break}
+   previous=next;
+  }
+  if(ok)pass.push(i);
+ }
+ // A tiny isolated patch is not a valid spawn. Require two escape
+ // directions separated by at least 90 degrees.
+ return pass.some((a,i)=>pass.slice(i+1).some(b=>Math.min(Math.abs(a-b),8-Math.abs(a-b))>=2));
 }

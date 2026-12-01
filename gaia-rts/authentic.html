@@ -202,7 +202,7 @@ import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=house-2x2-v5';
 import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findCitySideSpawn,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn} from './game-setup.js?v=original-miniatures-v6';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findCitySideSpawn,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn,walkableSurface,canTraverseStep,hasWalkableExit} from './game-setup.js?v=terrain-spawn-v7';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
 import {classifyGaiaTerrain} from './terrain-zoning.js?v=biomes-v1';
 const $=id=>document.getElementById(id);
@@ -569,14 +569,20 @@ function updateCityLabels(){
  }
 }
 $('mother-city-shortcut').onclick=()=>focusMotherCity();
+function actorGround(x,z,maxSlope=58){
+ return walkableSurface(x,z,onGround,terrainAt,(px,pz)=>getSurface(px,pz,true),maxSlope);
+}
 function canSpawnWalk(x,z,land){
- const area=terrainAt(x,z),surface=getSurface(x,z,true);
- if(!surface||surface.slope>35||['mare','acqua'].includes(area.kind))return false;
- // Check the immediately walkable space around the hero, not a 16×16 plot.
- for(const [dx,dz] of [[.06,0],[-.06,0],[0,.06],[0,-.06]]){
-  const next=onGround(x+dx,z+dz),biome=terrainAt(x+dx,z+dz);
-  if(!next||['mare','acqua'].includes(biome.kind)||Math.abs(next.y-land.y)>.07)return false;
- }
+ const start=actorGround(x,z,35);
+ if(!start||Math.abs(start.y-land.y)>.008)return false;
+ return hasWalkableExit(start,(px,pz)=>actorGround(px,pz,58));
+}
+function syncActorGround(actor){
+ // Restore contact if a prior render/placement used an incorrect height.
+ // Only Y changes here; never teleport across the map to a different tile.
+ const ground=onGround(actor.p.x,actor.p.z);
+ if(!ground)return false;
+ actor.p.y=ground.y;actor.g.position.copy(actor.p);
  return true;
 }
 function frameCityMiniature(town,actor=null){
@@ -598,8 +604,11 @@ function focusMotherCity(){
  frameCityMiniature(town);updateCityLabels();
  flash(town.name+(town.source==='regional-anchor'?' · riferimento geografico provvisorio':''));
 }
-function newUnit(x,z,side,variantIndex,assetOverride=null){
- const p=nearGround(x,z,17);if(!p||(!unitAssets.length&&!assetOverride))return null;
+function newUnit(x,z,side,variantIndex,assetOverride=null,spawnPoint=null){
+ const p=actorGround(x,z);
+ if(!p||(!unitAssets.length&&!assetOverride))return null;
+ // Do not re-search a different coordinate or silently drop to a flat plane.
+ if(spawnPoint&&Math.abs(p.y-spawnPoint.y)>.008)return null;
  const faction=side===1?'ally':'enemy';
  const choices=unitAssets.map((_,i)=>i).filter(i=>unitRoles[i]===faction);
  const assetIndex=choices.length?choices[variantIndex%choices.length]:variantIndex%unitAssets.length;
@@ -721,9 +730,10 @@ async function startHeroGame(id){
    throw Error('Nessun terreno percorribile vicino alla miniatura di '+landmark.name+'. '+
     failures.join(' | '));
   }
-  const actor=newUnit(pos.x,pos.z,1,0,model);
+  const actor=newUnit(pos.x,pos.z,1,0,model,pos);
   if(!actor)throw Error('Impossibile creare il personaggio 3D');
-  hero=actor;chosenHero=choice;hero.role='hero';
+  hero=actor;chosenHero=choice;hero.role='hero';syncActorGround(hero);
+  console.info('Gaia city spawn',landmark.name,{groundY:hero.p.y,cityBaseY:landmark.bounds?.min.y,x:hero.p.x,z:hero.p.z});
   selected=new Set([hero.id]);hero.selring.visible=false;
   gold=180;ready=true;gameStarted=true;paused=false;manualPause=false;
   try{
@@ -753,9 +763,9 @@ async function loadNeutralNeighbours(stamp,choice){
    if(stamp!==sessionNumber||!hero)return;
    const a=(i+.5)*Math.PI*.56,r=.40+(i%2)*.31;
    const x=hero.p.x+Math.cos(a)*r,z=hero.p.z+Math.sin(a)*r;
-   const p=nearGround(x,z,1.4);
-   if(!p||Math.abs(p.y-hero.p.y)>.25)continue;
-   const npc=newUnit(p.x,p.z,0,0,asset);
+   const p=actorGround(x,z,45);
+   if(!p||Math.abs(p.y-hero.p.y)>.25||!hasWalkableExit(p,(px,pz)=>actorGround(px,pz,45),{distance:.18,maxSlope:45}))continue;
+   const npc=newUnit(p.x,p.z,0,0,asset,p);
    if(npc){npc.npcName=def.name;npc.home=landmarkForHero(choice)}
    updateHUD();
   }catch(error){console.warn('NPC '+def.name+' non disponibile',error)}
@@ -1175,6 +1185,7 @@ async function restore(){
 }
 function tick(dt){
  if(!gameStarted||!ready||paused||!hero)return;
+ syncActorGround(hero);
  // Seven Kingdoms: stick alone pans Gaia; holding MOD turns stick into hero movement.
  const axisX=joystick.x+(keys.has('d')||keys.has('arrowright')?1:0)-
   (keys.has('a')||keys.has('arrowleft')?1:0);
@@ -1190,9 +1201,8 @@ function tick(dt){
   if(move.lengthSq()>.001){
    move.normalize().multiplyScalar(hero.speed*dt*Math.min(1,Math.hypot(axisX,axisY)));
    const x=hero.p.x+move.x,z=hero.p.z+move.z;
-   const ground=cityBuilder?.floorAt(x,z)||onGround(x,z);
-   const data=getSurface(x,z,true);
-   if(ground&&data&&data.slope<58&&Math.abs(ground.y-hero.p.y)<.08){
+   const ground=actorGround(x,z);
+   if(ground&&canTraverseStep(hero.p,ground)){
     hero.p.copy(ground);hero.g.position.copy(ground);
     hero.model.rotation.y=headingForMotion(move.x,move.z);
     moving=true;distance=Math.hypot(move.x,move.z);
@@ -1209,9 +1219,8 @@ function tick(dt){
   else{
    const step=Math.min(hero.speed*dt,remaining);
    const nx=hero.p.x+dx/remaining*step,nz=hero.p.z+dz/remaining*step;
-   const ground=cityBuilder?.floorAt(nx,nz)||onGround(nx,nz);
-   const info=getSurface(nx,nz,true);
-   if(ground&&info&&info.slope<58&&Math.abs(ground.y-hero.p.y)<.08){
+   const ground=actorGround(nx,nz);
+   if(ground&&canTraverseStep(hero.p,ground)){
     hero.p.copy(ground);hero.g.position.copy(ground);
     hero.model.rotation.y=headingForMotion(dx,dz);
     moving=true;distance=step;
@@ -1223,6 +1232,7 @@ function tick(dt){
  animateUnit(hero,moving,dt,distance);
  for(const npc of units){
   if(npc.role!=='neutral'||npc.hp<=0)continue;
+  syncActorGround(npc);
   // Light local routines for neutral original FFIX NPCs, no enemy behaviour.
   npc.ai-=dt;
   if(npc.ai<=0){
@@ -1238,8 +1248,8 @@ function tick(dt){
    else{
     const step=Math.min(npc.speed*dt,remain);
     const nx=npc.p.x+dx/remain*step,nz=npc.p.z+dz/remain*step;
-    const ground=onGround(nx,nz),data=getSurface(nx,nz,true);
-    if(ground&&data&&data.slope<45&&Math.abs(ground.y-npc.p.y)<.065){
+    const ground=actorGround(nx,nz,45);
+    if(ground&&canTraverseStep(npc.p,ground,45)){
      npc.p.copy(ground);npc.g.position.copy(ground);
      npc.model.rotation.y=headingForMotion(dx,dz);
      walk=true;travel=step;

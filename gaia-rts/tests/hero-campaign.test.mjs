@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn} from '../game-setup.js';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn,walkableSurface,canTraverseStep,hasWalkableExit} from '../game-setup.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../assets/catalog.json',import.meta.url),'utf8'));
 const files=new Set(catalog.models.map(o=>o.file));
@@ -117,4 +117,36 @@ test('the original grouped model is the physical landmark, not a synthetic pole'
  assert.match(html,/findOriginalCitySpawn\(landmark\.bounds,onGround,terrainAt,canSpawnWalk\)/);
  assert.match(html,/frameCityMiniature\(landmark,hero\)/);
  assert.doesNotMatch(html,/const pole=new THREE\.Mesh\(new THREE\.CylinderGeometry\(\.012/);
+});
+
+test('city on an elevated terrace prefers matching height rather than closest lowland',()=>{
+ const box={min:{x:0,y:14,z:0},max:{x:2,y:19,z:2}};
+ const ground=(x,z)=>({x,y:z>=2.7?14.1:0,z});
+ const terrain=()=>({kind:'pianura',buildable:true});
+ const pos=findOriginalCitySpawn(box,ground,terrain,()=>true);
+ assert.ok(pos);assert.equal(pos.y,14.1);assert.ok(pos.z>=2.7);
+});
+test('actor ground keeps real terrain height, rejects water and does not use a city plane',()=>{
+ const ground=(x,z)=>({x,y:25+x*.3,z});
+ const surface=()=>({slope:17});
+ const land=()=>({kind:'pianura',buildable:true});
+ assert.equal(walkableSurface(1,2,ground,land,surface).y,25.3);
+ assert.equal(walkableSurface(1,2,ground,()=>({kind:'mare'}),surface),null);
+ assert.equal(walkableSurface(1,2,ground,land,()=>({slope:75})),null);
+ assert.equal(canTraverseStep({x:0,y:25,z:0},{x:.01,y:25.003,z:0}),true);
+ assert.equal(canTraverseStep({x:0,y:25,z:0},{x:.01,y:0,z:0}),false);
+});
+test('reject spawn pockets with no real walkable exit',()=>{
+ const start={x:0,y:10,z:0};
+ assert.equal(hasWalkableExit(start,(x,z)=>Math.hypot(x,z)<.08?{x,y:10,z}:null),false);
+ assert.equal(hasWalkableExit(start,(x,z)=>({x,y:10+.3*x,z})),true);
+ assert.equal(hasWalkableExit(start,(x,z)=>({x,y:Math.hypot(x,z)<.08?10:0,z})),false);
+});
+test('all actor movement and spawn use the same ground sampler',()=>{
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ assert.match(html,/newUnit\(pos\.x,pos\.z,1,0,model,pos\)/);
+ assert.match(html,/syncActorGround\(hero\)/);
+ const tick=html.slice(html.indexOf('function tick(dt)'));
+ assert.doesNotMatch(tick,/cityBuilder\?\.floorAt/);
+ assert.match(tick,/canTraverseStep\(hero\.p,ground\)/);
 });
