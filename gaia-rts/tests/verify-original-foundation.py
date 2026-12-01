@@ -68,6 +68,51 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
  # Diagnostic inventory: conversion groups the original city miniatures by material.
  for m in doc['meshes']:
   print('GAIA_MESH',m.get('name'),[(doc['materials'][p['material']].get('name'),doc['accessors'][p['attributes']['POSITION']].get('min'),doc['accessors'][p['attributes']['POSITION']].get('max')) for p in m['primitives']])
+ # Weld equal positions in Object-material, then report actual connected geometry.
+ obj=next(m for m in doc['meshes'] if m.get('name')=='Object-material')
+ op=obj['primitives'][0];ov=read_accessor(op['attributes']['POSITION']);oi=read_accessor(op['indices'])
+ from collections import defaultdict
+ parents=list(range(len(ov)//3)); seen={}
+ def root(i):
+  while parents[i]!=i:
+   parents[i]=parents[parents[i]];i=parents[i]
+  return i
+ def join(a,b):
+  a,b=root(a),root(b)
+  if a!=b:parents[b]=a
+ for i in range(len(ov)//3):
+  v=tuple(round(ov[i*3+k],4) for k in range(3))
+  if v in seen:join(i,seen[v])
+  else:seen[v]=i
+ for i in range(0,len(oi),3):
+  join(oi[i],oi[i+1]);join(oi[i],oi[i+2])
+ groups=defaultdict(list)
+ for i in range(0,len(oi),3):groups[root(oi[i])].append(i)
+ pieces=[]
+ for tris in groups.values():
+  ids={oi[t+k] for t in tris for k in range(3)}
+  lo=[min(ov[i*3+k] for i in ids) for k in range(3)]
+  hi=[max(ov[i*3+k] for i in ids) for k in range(3)]
+  pieces.append((lo,hi,len(tris)))
+ print('GAIA_COMPONENT_COUNT',len(pieces))
+ # Merge components whose horizontal bounds overlap, e.g. a roof and wall.
+ pp=list(range(len(pieces)))
+ def pr(i):
+  while pp[i]!=i:pp[i]=pp[pp[i]];i=pp[i]
+  return i
+ for i,(lo,hi,n) in enumerate(pieces):
+  for j in range(i):
+   a,b,_=pieces[j]
+   if all(lo[k]<=b[k]+.25 and hi[k]>=a[k]-.25 for k in (0,2)):
+    pp[pr(i)]=pr(j)
+ merged=defaultdict(list)
+ for i,piece in enumerate(pieces):merged[pr(i)].append(piece)
+ for i,parts in enumerate(merged.values()):
+  lo=[min(p[0][k] for p in parts) for k in range(3)]
+  hi=[max(p[1][k] for p in parts) for k in range(3)]
+  n=sum(p[2] for p in parts)
+  if n>=30:
+   print('GAIA_OBJECT',i,'tri',n,'parts',len(parts),'lo',*[round(v,2) for v in lo],'hi',*[round(v,2) for v in hi])
  mesh=next(m for m in doc['meshes'] if m.get('name')=='Terrain-material')
  prim=mesh['primitives'][0];positions=read_accessor(prim['attributes']['POSITION'])
  uv=read_accessor(prim['attributes']['TEXCOORD_0']);indices=read_accessor(prim['indices'])
