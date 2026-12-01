@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII} from '../game-setup.js';
+import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findHeroStart,findCitySideSpawn,CITY_SPAWN_RADII,cityMarkerScreenPoint} from '../game-setup.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../assets/catalog.json',import.meta.url),'utf8'));
 const files=new Set(catalog.models.map(o=>o.file));
@@ -80,4 +80,22 @@ test('new game uses immediate spawn first and still keeps surveyed fallback, vis
  assert.match(html,/for\(const rawSite of \(pos\?\[\]:surveyedSites\)\)/);
  assert.match(html,/id="city-labels"/);assert.match(html,/data-action="focus-city"/);
  assert.match(html,/view\.target\.copy\(hero\.p\)\.lerp\(landmark\.p,\.5\)/);
+});
+
+test('city markers remain screen-visible even at extreme zoom or outside depth range',()=>{
+ const center=cityMarkerScreenPoint({x:0,y:0,z:3},800,360,true);
+ assert.deepEqual(center,{x:400,y:180,offscreen:false,arrow:''});
+ for(const p of [{x:99,y:0},{x:-99,y:0},{x:0,y:99},{x:0,y:-99},{x:88,y:80}]){
+  const m=cityMarkerScreenPoint(p,800,360,true);
+  assert.ok(m.offscreen&&m.arrow);
+  assert.ok(m.x>=105&&m.x<=695&&m.y>=76&&m.y<=300);
+  assert.equal(cityMarkerScreenPoint(p,800,360,false),null);
+ }
+});
+test('game has a permanent mother-city shortcut and ground-anchored overlay pins',()=>{
+ const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
+ assert.match(html,/id="mother-city-shortcut"/);
+ assert.match(html,/town\.p\.clone\(\)\.project\(camera\)/);
+ assert.match(html,/cityMarkerScreenPoint\(projected,innerWidth,innerHeight,home\)/);
+ assert.match(html,/\$\('mother-city-shortcut'\)\.onclick=\(\)=>focusMotherCity\(\)/);
 });

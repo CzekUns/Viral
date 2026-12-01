@@ -80,3 +80,22 @@ export function findCitySideSpawn(anchor,getGround,terrainAt,canWalk){
  return findHeroStart(anchor,getGround,terrainAt,{radii:CITY_SPAWN_RADII,samples:48,
   accept:(area,land,x,z)=>!!area&& !['mare','acqua'].includes(area.kind)&&canWalk(x,z,land)});
 }
+
+// Keep the mother-city marker inside a safe screen rectangle even if it is
+// beyond the tactical frustum. Orthographic X/Y remain directional offscreen.
+export function cityMarkerScreenPoint(ndc,width,height,home=false){
+ if(!ndc||![ndc.x,ndc.y,width,height].every(Number.isFinite)||width<=0||height<=0)return null;
+ const x=(ndc.x+1)*width/2,y=(1-ndc.y)*height/2;
+ const left=Math.min(105,width*.23),right=width-left;
+ const top=Math.min(76,height*.24),bottom=height-Math.min(60,height*.20);
+ const visible=x>=left&&x<=right&&y>=top&&y<=bottom;
+ if(visible)return {x,y,offscreen:false,arrow:''};
+ if(!home)return null;
+ const cx=width/2,cy=(top+bottom)/2,dx=x-cx,dy=y-cy;
+ const factor=Math.min(dx>0?(right-cx)/dx:dx<0?(left-cx)/dx:Infinity,
+  dy>0?(bottom-cy)/dy:dy<0?(top-cy)/dy:Infinity,1);
+ const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
+ const angle=Math.atan2(dy,dx);
+ return {x:Math.max(left,Math.min(right,cx+dx*factor)),y:Math.max(top,Math.min(bottom,cy+dy*factor)),
+  offscreen:true,arrow:arrows[(Math.round(angle/(Math.PI/4))+8)%8]};
+}
