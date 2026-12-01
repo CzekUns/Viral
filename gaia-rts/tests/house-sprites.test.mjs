@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {HOUSE_ATLAS_URI,HOUSE_ATLAS_NAMES,HOUSE_ATLAS_TILE_PIXELS} from '../house-atlas-preview.js';
-import {HOUSE_STYLES,BURMECIA_VARIANTS,HOUSE_FOOTPRINT,houseSpriteWidth,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
+import {HOUSE_STYLES,BURMECIA_VARIANTS,CLEYRA_VARIANTS,HOUSE_FOOTPRINT,houseSpriteWidth,houseVariant,makeHouseSprite,safeHouseStyle,loadHouseAtlas} from '../house-sprites.js';
 
 test('three approved houses are embedded as genuine transparent WebP, not placeholders',()=>{
- assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia']);
- assert.deepEqual(HOUSE_ATLAS_NAMES,HOUSE_STYLES);
+ assert.deepEqual(HOUSE_STYLES,['alexandria','lindblum','burmecia','cleyra']);
+ assert.deepEqual(HOUSE_ATLAS_NAMES,HOUSE_STYLES.slice(0,3));
  const b64=HOUSE_ATLAS_URI.split(',')[1];
  const bytes=Buffer.from(b64,'base64');
  assert.equal(bytes.subarray(0,4).toString(),'RIFF');
@@ -50,12 +50,12 @@ test('embedded image can be split into three UV-aligned strips without network r
  class Texture{constructor(){this.offset=new Vec2();this.repeat=new Vec2()}
   clone(){return new Texture()}dispose(){this.disposed=true}}
  class TextureLoader{async loadAsync(src){
-  assert.ok(src.startsWith('data:image/webp;base64,')||src.endsWith('burmecia-atlas-12.webp'));
+  assert.ok(src.startsWith('data:image/webp;base64,')||src.endsWith('burmecia-atlas-12.webp')||src.endsWith('cleyra-atlas-12.webp'));
   return new Texture();
  }}
  const THREE={TextureLoader,SRGBColorSpace:'srgb',LinearFilter:2,NearestFilter:3};
  const atlas=await loadHouseAtlas(THREE);
- for(let i=0;i<HOUSE_STYLES.length;i++){
+ for(let i=0;i<3;i++){
   const item=atlas.textures[HOUSE_STYLES[i]];
   assert.ok(item);
   assert.ok(Math.abs(item.repeat.x-1/3)<1e-9);
@@ -65,6 +65,9 @@ test('embedded image can be split into three UV-aligned strips without network r
  }
  atlas.dispose();
  assert.equal(BURMECIA_VARIANTS.length,12);
+ assert.equal(CLEYRA_VARIANTS.length,12);
+ assert.equal(houseVariant('cleyra',4,atlas.textures),CLEYRA_VARIANTS[0]);
+ assert.ok(CLEYRA_VARIANTS.every(x=>atlas.textures[x].disposed));
  assert.equal(houseVariant('burmecia',12,atlas.textures),BURMECIA_VARIANTS[0]);
  assert.ok(BURMECIA_VARIANTS.every(x=>atlas.textures[x].disposed));
  assert.ok(HOUSE_STYLES.every(x=>atlas.textures[x].disposed));
@@ -74,7 +77,7 @@ test('main game exposes pre-founding comparison and three switchable city styles
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  assert.match(html,/data-house-preview="all"/);
  for(const city of HOUSE_STYLES)assert.match(html,new RegExp('data-house-style="'+city+'"'));
- assert.match(html,/function showHouseComparison\(\)/);
+ assert.match(html,/function showHouseComparison\(style='burmecia'\)/);
  assert.match(html,/houseTextures:houseAtlas\?\.textures\|\|null,houseStyle/);
  assert.match(html,/cityBuilder\?\.setHouseStyle\(houseStyle\)/);
  assert.match(html,/function clearHousePreview\(\)/);
@@ -108,4 +111,13 @@ test('sprite foundation is not cut by flat terrain: adjust only view-space depth
  assert.match(shader.vertexShader,/mvPosition\.z \+= max\(0\.0, -rotatedPosition\.y\)/);
  assert.ok(shader.vertexShader.includes('mvPosition.xy += rotatedPosition;'));
  assert.notEqual(s.material.depthTest,false);
+});
+
+test('Cleyra atlas has 12 alpha sprites and dedicated comparison',()=>{
+ const b=readFileSync(new URL('../assets/buildings/cleyra-atlas-12.webp',import.meta.url));
+ assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+ assert.equal(b.readUInt32LE(4)+8,b.length);assert.ok((b[20]&16)!==0);
+ assert.equal(b.readUIntLE(24,3)+1,1024);assert.equal(b.readUIntLE(27,3)+1,960);
+ assert.equal(safeHouseStyle('Cleyra'),'cleyra');
+ assert.match(readFileSync(new URL('../authentic.html',import.meta.url),'utf8'),/data-house-preview="cleyra"/);
 });

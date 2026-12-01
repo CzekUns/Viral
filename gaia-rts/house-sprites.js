@@ -4,10 +4,12 @@
  * unchanged. Smooth minification is preferable at small tactical zoom.
  */
 import {HOUSE_ATLAS_URI} from './house-atlas-preview.js?v=houses-highangle-256-20261130';
-export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia']);
-export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia'});
+export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia','cleyra']);
+export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia',cleyra:'Cleyra'});
 export const BURMECIA_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'burmecia-'+String(i+1).padStart(2,'0')));
 export const BURMECIA_ATLAS_URL=new URL('./assets/buildings/burmecia-atlas-12.webp',import.meta.url).href;
+export const CLEYRA_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'cleyra-'+String(i+1).padStart(2,'0')));
+export const CLEYRA_ATLAS_URL=new URL('./assets/buildings/cleyra-atlas-12.webp',import.meta.url).href;
 // Houses occupy a square 2×2 world-cell footprint. The projected diamond is √2 times its side.
 export const HOUSE_FOOTPRINT=2;
 export const houseSpriteWidth=(tile=.12,cells=HOUSE_FOOTPRINT)=>tile*cells*Math.SQRT2*.96;
@@ -15,15 +17,16 @@ export const DEFAULT_HOUSE_STYLE='alexandria';
 export const safeHouseStyle=style=>HOUSE_STYLES.includes(String(style||'').toLowerCase())?String(style).toLowerCase():DEFAULT_HOUSE_STYLE;
 export function houseVariant(style,index,textures){
  const safe=safeHouseStyle(style);
- if(safe!=='burmecia')return safe;
- const key=BURMECIA_VARIANTS[((index%12)+12)%12];
+ const variants=safe==='cleyra'?CLEYRA_VARIANTS.slice(0,4):safe==='burmecia'?BURMECIA_VARIANTS:null;
+ if(!variants)return safe;
+ const key=variants[((index%variants.length)+variants.length)%variants.length];
  return textures?.[key]?key:safe;
 }
 export async function loadHouseAtlas(THREE){
  const base=await new THREE.TextureLoader().loadAsync(HOUSE_ATLAS_URI);
  base.colorSpace=THREE.SRGBColorSpace;
  const textures={};
- HOUSE_STYLES.forEach((style,index)=>{
+ HOUSE_STYLES.slice(0,3).forEach((style,index)=>{
   const tex=base.clone();
   tex.repeat.set(1/3,1);
   tex.offset.set(index/3,0);
@@ -34,11 +37,12 @@ export async function loadHouseAtlas(THREE){
   textures[style]=tex;
  });
  // Keep old regional art as fallback; twelve approved new Burmecia variants are independent.
- let variants=null;
- try{
-  variants=await new THREE.TextureLoader().loadAsync(BURMECIA_ATLAS_URL);
+ const sources=[];
+ for(const [keys,url] of [[BURMECIA_VARIANTS,BURMECIA_ATLAS_URL],[CLEYRA_VARIANTS,CLEYRA_ATLAS_URL]])try{
+  const variants=await new THREE.TextureLoader().loadAsync(url);
+  sources.push(variants);
   variants.colorSpace=THREE.SRGBColorSpace;
-  BURMECIA_VARIANTS.forEach((key,i)=>{
+  keys.forEach((key,i)=>{
    const tex=variants.clone();tex.repeat.set(1/4,1/3);
    tex.offset.set((i%4)/4,(2-Math.floor(i/4))/3);
    tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;
@@ -46,8 +50,11 @@ export async function loadHouseAtlas(THREE){
    tex.userData={...(tex.userData||{}),oneTile:{width:256/232,height:320/232,anchorY:(8+232/(2*Math.sqrt(3)))/320}};
    textures[key]=tex;
   });
- }catch(error){console.warn('Atlante Burmecia non disponibile, uso la casa originale',error)}
- return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose();variants?.dispose()}};
+ }catch(error){console.warn('Atlante regionale non disponibile',url,error)}
+ // Independent fallback clone; avoid a missing sprite or double disposal.
+ textures.cleyra=textures[CLEYRA_VARIANTS[0]]?.clone()||textures.burmecia.clone();
+ textures.cleyra.needsUpdate=true;
+ return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose();sources.forEach(t=>t.dispose())}};
 }
 export function applyHouseTexture(sprite,texture,width=houseSpriteWidth()){
  if(!sprite||!texture)return;

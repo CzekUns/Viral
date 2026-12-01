@@ -163,6 +163,8 @@ button:disabled{opacity:.40}
   <button data-house-style="alexandria">🏠 Alexandria</button>
   <button data-house-style="lindblum">⚙ Lindblum</button>
   <button data-house-style="burmecia">🏛 Burmecia</button>
+  <button data-house-style="cleyra">🌳 Cleyra</button>
+  <button data-house-preview="cleyra">🏘 Confronta 12 edifici Cleyra</button>
  </div>
  <div class="menu-label">Mappa e partita</div>
  <div class="menu-options">
@@ -200,8 +202,8 @@ import {CITY_TILE} from './city-builder.js';
 import {chooseVillageTerrace,gradeTriangle,gradingTerrainSample,classifiedGradedTerrain} from './terrain-grading.js?v=terrain-context-v5';
 import {orthographicDepthRange} from './camera-depth.js?v=terrain-clip-v1';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
-import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=broad-terraces-v7';
-import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=house-2x2-v5';
+import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=cleyra-20261202';
+import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,CLEYRA_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=cleyra-20261202';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
 import {HEROES,CITY_ANCHORS,NEUTRAL_ASSETS,SURVEYED_FOUNDING_SITES,SURVEYED_FOUNDING_ALTERNATIVES,chooseHero,assetUrl,findCitySideSpawn,cityMarkerScreenPoint,ORIGINAL_CITY_MINIATURES,landmarkForHero,findOriginalCitySpawn,walkableSurface,canTraverseStep,hasWalkableExit} from './game-setup.js?v=terrain-spawn-v7';
 import {installSevenStyleControls} from './seven-touch-controls.js?v=seven-v1';
@@ -1069,7 +1071,7 @@ function updateHUD(){
  }
  for(const button of document.querySelectorAll('[data-house-preview]')){
   button.disabled=!gameStarted;
-  button.classList.toggle('active',!!demoHouseGroup);
+  button.classList.toggle('active',!!demoHouseGroup&&demoHouseGroup.userData.style===(button.dataset.housePreview==='cleyra'?'cleyra':'burmecia'));
  }
  for(const button of document.querySelectorAll('[data-action]')){
   const action=button.dataset.action;
@@ -1203,16 +1205,19 @@ function clearHousePreview(){
  demoHouseGroup.traverse(o=>{if(o.isSprite)o.material?.dispose?.()});
  demoHouseGroup=null;
 }
-async function showHouseComparison(){
+async function showHouseComparison(style='burmecia'){
  if(!hero||!gameStarted){flash('Scegli prima un eroe');return}
  if(demoHouseGroup){
-  clearHousePreview();updateHUD();flash('Confronto case nascosto');return;
+  const same=demoHouseGroup.userData.style===style;
+  clearHousePreview();updateHUD();
+  if(same){flash('Confronto case nascosto');return}
  }
  const atlas=await ensureHouseAtlas();
  if(!atlas||!hero){flash('Le immagini delle case non sono disponibili');return}
- const group=new THREE.Group();group.name='Confronto 12 edifici Burmecia, 2×2 tile ciascuno';
- const styles=BURMECIA_VARIANTS.filter(key=>atlas.textures[key]);
- if(!styles.length){flash('Atlante Burmecia non disponibile');return}
+ const label=HOUSE_LABELS[style];
+ const group=new THREE.Group();group.name='Confronto 12 edifici '+label+', 2×2 tile ciascuno';group.userData.style=style;
+ const styles=(style==='cleyra'?CLEYRA_VARIANTS:BURMECIA_VARIANTS).filter(key=>atlas.textures[key]);
+ if(!styles.length){flash('Atlante '+label+' non disponibile');return}
  // Anchor to the centre of each real 2×2 plot, leaving one cell between plots.
  const village=cityBuilder||pendingVillage;
  const cells=[],n=HOUSE_FOOTPRINT,step=n+1;
@@ -1250,7 +1255,7 @@ async function showHouseComparison(){
  cameraFollowsHero=false;view.target.copy(avg);view.target.y+=.04;
  view.span=2.1;setCamera();
  demoHouseGroup=group;scene.add(group);updateHUD();
- flash(positions.length+' edifici Burmecia · lotti 2×2 reali, nessun costo');
+ flash(positions.length+' edifici '+label+' · lotti 2×2 reali, nessun costo');
 }
 for(const button of document.querySelectorAll('[data-house-style]')){
  button.onclick=()=>{
@@ -1262,7 +1267,7 @@ for(const button of document.querySelectorAll('[data-house-style]')){
  };
 }
 for(const button of document.querySelectorAll('[data-house-preview]')){
- button.onclick=()=>{closeMod();showHouseComparison()};
+ button.onclick=()=>{closeMod();showHouseComparison(button.dataset.housePreview==='cleyra'?'cleyra':'burmecia')};
 }
 $('menu-toggle').onclick=()=>{$('menu').hidden?openMod():closeMod()};
 $('menu-close').onclick=closeMod;
