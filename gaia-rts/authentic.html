@@ -297,7 +297,87 @@ function focusSquad(){
  view.target.copy(hero.p);view.target.y+=UNIT_WORLD_HEIGHT*.5;view.span=HERO_START_ZOOM;setCamera();
  flash('Telecamera centrata su '+(chosenHero?.name||'eroe'));
 }
+
+// Optional private art preview. No derivative images are shipped or fetched from the server.
+const lindblumPreviewEnabled=new URLSearchParams(location.search).get('lindblum-preview')==='1';
+let lindblumPreviewTexture=null,lindblumPreviewState=null,lindblumPreviewStatus=null;
+const lindblumPreviewKey='private-lindblum-preview-v1';
+function clearLindblumPreview(){
+ const state=lindblumPreviewState;if(!state)return;
+ state.mesh.material=state.originalMaterial;
+ state.sprite.removeFromParent();state.sprite.material.dispose();state.material.dispose();
+ lindblumPreviewState=null;
+}
+function applyLindblumPreview(){
+ clearLindblumPreview();
+ if(!lindblumPreviewEnabled||!world||!lindblumPreviewTexture)return false;
+ const obj=worldMeshes.find(m=>m.name==='Object-material'||m.material?.name==='Object-material');
+ if(!obj||Array.isArray(obj.material))return false;
+ const p=obj.geometry.getAttribute('position'),index=obj.geometry.getIndex();
+ const b=ORIGINAL_CITY_MINIATURES.Lindblum,epsilon=.03;
+ const lo=new THREE.Vector3(b.min.x-epsilon,b.min.y-epsilon,b.min.z-epsilon);
+ const hi=new THREE.Vector3(b.max.x+epsilon,b.max.y+epsilon,b.max.z+epsilon);
+ const point=new THREE.Vector3(),inside=v=>v.x>=lo.x&&v.x<=hi.x&&v.y>=lo.y&&v.y<=hi.y&&v.z>=lo.z&&v.z<=hi.z;
+ const forward=new THREE.Vector3(Math.sin(ISO_YAW)*Math.cos(ISO_PITCH),Math.sin(ISO_PITCH),Math.cos(ISO_YAW)*Math.cos(ISO_PITCH));
+ const right=new THREE.Vector3(Math.cos(ISO_YAW),0,-Math.sin(ISO_YAW));
+ const up=new THREE.Vector3(-Math.sin(ISO_YAW)*Math.sin(ISO_PITCH),Math.cos(ISO_PITCH),-Math.cos(ISO_YAW)*Math.sin(ISO_PITCH));
+ let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,depth=-Infinity,count=0,partial=0;
+ obj.updateWorldMatrix(true,false);
+ const total=index?index.count:p.count;
+ for(let i=0;i<total;i+=3){
+  const vertices=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(p,index?index.getX(i+k):i+k));
+  const n=vertices.filter(inside).length;
+  if(n!==3){if(n)partial++;continue}
+  count++;
+  for(const v of vertices){point.copy(v).applyMatrix4(obj.matrixWorld);
+   const x=point.dot(right),y=point.dot(up);xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);depth=Math.max(depth,point.dot(forward));
+  }
+ }
+ // Fail closed on a different asset: never hide an unverified section.
+ if(count!==349||partial!==0)return false;
+ const originalMaterial=obj.material,material=originalMaterial.clone();
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.gaiaLindblumLo={value:lo};shader.uniforms.gaiaLindblumHi={value:hi};
+  shader.vertexShader='varying vec3 gaiaLindblumLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n gaiaLindblumLocal=position;');
+  shader.fragmentShader='varying vec3 gaiaLindblumLocal;\nuniform vec3 gaiaLindblumLo;\nuniform vec3 gaiaLindblumHi;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(all(greaterThanEqual(gaiaLindblumLocal,gaiaLindblumLo)) && all(lessThanEqual(gaiaLindblumLocal,gaiaLindblumHi))) discard;');
+ };
+ material.customProgramCacheKey=()=> 'gaia-private-lindblum-mask-v1';
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:lindblumPreviewTexture,transparent:true,alphaTest:.025,depthWrite:false,depthTest:true,toneMapped:false}));
+ sprite.name='Private Lindblum art preview';sprite.center.set(.5,0);
+ const height=(ymax-ymin)*1.08,aspect=lindblumPreviewTexture.image.width/lindblumPreviewTexture.image.height;
+ sprite.scale.set(height*aspect,height,1);
+ sprite.position.copy(right).multiplyScalar((xmin+xmax)/2).addScaledVector(up,ymin).addScaledVector(forward,depth+.005);
+ scene.add(sprite);obj.material=material;
+ lindblumPreviewState={mesh:obj,originalMaterial,material,sprite};return true;
+}
+function setLindblumPreviewStatus(message){if(lindblumPreviewStatus)lindblumPreviewStatus.textContent=message;}
+async function loadLindblumPreviewFile(blob,save){
+ if(!(blob instanceof Blob)||blob.size>8*1024*1024)throw Error('Immagine non valida (massimo 8 MB)');
+ const url=URL.createObjectURL(blob);let tex;
+ try{tex=await new THREE.TextureLoader().loadAsync(url)}finally{URL.revokeObjectURL(url)}
+ if(tex.image.width>2048||tex.image.height>2048){tex.dispose();throw Error('Dimensione massima 2048 px')}
+ clearLindblumPreview();lindblumPreviewTexture?.dispose();lindblumPreviewTexture=tex;
+ tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ const active=applyLindblumPreview();
+ setLindblumPreviewStatus(active?'Lindblum: anteprima attiva':world?'Modello non compatibile: originale conservato':'Immagine pronta: carica il mondo');
+ if(save){try{await store(lindblumPreviewKey,blob)}catch(e){console.warn('Preview not cached',e)}}
+}
+function setupLindblumPreview(){
+ if(!lindblumPreviewEnabled)return;
+ const panel=document.createElement('div');panel.style.cssText='position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:6px;max-width:95vw;background:#142332eb;color:#fff;padding:6px;border:1px solid #a79874;border-radius:6px;font:12px sans-serif';
+ const choose=document.createElement('button');choose.textContent='Carica Lindblum';
+ const reset=document.createElement('button');reset.textContent='Originale';
+ const file=document.createElement('input');file.type='file';file.accept='image/webp,image/png';file.hidden=true;
+ const status=document.createElement('span');status.textContent='Anteprima privata';lindblumPreviewStatus=status;
+ choose.onclick=()=>file.click();
+ file.onchange=async()=>{if(!file.files[0])return;try{await loadLindblumPreviewFile(file.files[0],true)}catch(e){setLindblumPreviewStatus(e.message)}finally{file.value=''}};
+ reset.onclick=async()=>{clearLindblumPreview();lindblumPreviewTexture?.dispose();lindblumPreviewTexture=null;setLindblumPreviewStatus('Originale attivo');try{await store(lindblumPreviewKey,null)}catch(e){console.warn(e)}};
+ panel.append(choose,reset,status,file);document.body.append(panel);
+ loadSaved(lindblumPreviewKey).then(blob=>{if(blob instanceof Blob&&!lindblumPreviewTexture)return loadLindblumPreviewFile(blob,false)}).catch(e=>console.warn('Preview cache unavailable',e));
+}
+
 function fitWorld(gltf){
+ clearLindblumPreview();
  if(worldGrid){worldGrid.dispose();worldGrid=null}
  restoreOriginalTerrain(false);
  if(world)scene.remove(world);world=gltf.scene;
@@ -329,6 +409,7 @@ function fitWorld(gltf){
  if(scene.getObjectByName('water'))scene.remove(scene.getObjectByName('water'));
  // Original GLB already contains textured sea and islands. Do not overlay synthetic water.
  setCamera();flash('Mappa originale importata: '+worldMeshes.length+' materiali 3D');
+ if(lindblumPreviewEnabled&&lindblumPreviewTexture)setLindblumPreviewStatus(applyLindblumPreview()?'Lindblum: anteprima attiva':'Modello non compatibile: originale conservato');
 }
 function restoreOriginalTerrain(reindex=true){
  const changed=ungradedGeometries.size>0;
@@ -1377,6 +1458,7 @@ function tick(dt){
  if(cameraFollowsHero)view.target.lerp(hero.p,Math.min(1,dt*6));setCamera();
 }
 window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);setCamera()});setCamera();
+setupLindblumPreview();
 function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;tick(dt);renderer.render(scene,camera);updateCityLabels();if(noticeUntil&&t>noticeUntil){noticeUntil=0;$('notice').classList.remove('visible')}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 async function boot(){
