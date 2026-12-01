@@ -310,7 +310,48 @@ function clearLindblumPreview(){
  const state=lindblumPreviewState;if(!state)return;
  state.mesh.material=state.originalMaterial;
  state.sprite.removeFromParent();state.sprite.material.dispose();state.material.dispose();
+ if(state.groundCap){state.groundCap.removeFromParent();state.groundCap.geometry.dispose();state.groundCap.material.dispose();}
  lindblumPreviewState=null;
+}
+// The original terrain deliberately omits the footprint occupied by Lindblum.
+// Close that exact 13-edge boundary for rendering only when the sprite is active.
+// Coordinates audited from Terrain-material in FF9_Overworld_Original.glb.
+function createLindblumGroundCap(){
+ const terrain=landMeshes.find(m=>m.name==='Terrain-material'||m.material?.name==='Terrain-material');
+ if(!terrain||Array.isArray(terrain.material)||!terrain.material?.map)return null;
+ const rim=[
+ [-903.395,28.0469,-1089.86],[-901.66,28.0469,-1092.48],
+ [-900.488,28.0469,-1093.45],[-896,28.0469,-1093.1],
+ [-892.5861,28.0469,-1090.9399],[-889.809,28.0469,-1088],
+ [-889.8281,28.0195,-1084.83],[-892.301,27.9609,-1081.77],
+ [-896,27.4609,-1081.38],[-898.8671,27.0547,-1084.48],
+ [-899.3161,27.0547,-1086.48],[-901.8911,27.6133,-1087.09],
+ [-902.43,27.8125,-1088]
+ ];
+ const contour=rim.map(([x,y,z])=>new THREE.Vector2(x,z));
+ const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
+ if(triangles.length!==rim.length-2)return null;
+ const pos=[],uv=[];
+ for(const face of triangles){
+  const [a,b,c]=face;
+  const p=rim[a],q=rim[b],t=rim[c];
+  const normalY=(q[2]-p[2])*(t[0]-p[0])-(q[0]-p[0])*(t[2]-p[2]);
+  for(const i of normalY<0?[a,c,b]:[a,b,c]){
+   const [x,y,z]=rim[i];
+   pos.push(x,y,z);
+   // Raw GLTFLoader UVs, bounded to the green grass island in the original atlas.
+   uv.push(.004+(x+903.395)/13.586*.122,.770+(z+1093.45)/12.07*.061);
+  }
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geometry.computeVertexNormals();
+ const material=terrain.material.clone();material.side=THREE.DoubleSide;
+ const cap=new THREE.Mesh(geometry,material);
+ cap.name='Lindblum visual terrain cap';cap.raycast=()=>{};
+ terrain.add(cap); // raw GLB coordinates, inherit world transform
+ return cap;
 }
 function applyLindblumPreview(){
  clearLindblumPreview();
@@ -351,8 +392,10 @@ function applyLindblumPreview(){
  const height=(ymax-ymin)*1.08,aspect=lindblumPreviewTexture.image.width/lindblumPreviewTexture.image.height;
  sprite.scale.set(height*aspect,height,1);
  sprite.position.copy(right).multiplyScalar((xmin+xmax)/2).addScaledVector(up,ymin).addScaledVector(forward,depth+.005);
+ const groundCap=createLindblumGroundCap();
+ if(!groundCap){sprite.material.dispose();material.dispose();return false;}
  scene.add(sprite);obj.material=material;
- lindblumPreviewState={mesh:obj,originalMaterial,material,sprite};return true;
+ lindblumPreviewState={mesh:obj,originalMaterial,material,sprite,groundCap};return true;
 }
 function setLindblumPreviewStatus(message){if(lindblumPreviewStatus)lindblumPreviewStatus.textContent=message;}
 async function loadLindblumPreviewFile(blob,save){
