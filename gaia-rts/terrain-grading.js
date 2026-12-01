@@ -2,8 +2,9 @@
  * picking, actors and construction. All dimensions are in Gaia world units.
  */
 export const TERRACE_SIZES=Object.freeze([64,48,32,16]);
-export const GRADE_MAX_DELTA=2.4;
-const BLEND=3.12;
+export const GRADE_MAX_DELTA=8;
+const BLEND=6;
+const MAX_GRADABLE_SLOPE=58,MAX_ALTITUDE_FROM_START=9;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>t*t*(3-2*t);
 export function terraceWeight(x,z,p){
@@ -24,7 +25,7 @@ function gradingMask(x,z,p){
  const t=(dx,dz)=>data[(j+dz)*n+i+dx];
  return (t(0,0)*(1-u)+t(1,0)*u)*(1-v)+(t(0,1)*(1-u)+t(1,1)*u)*v;
 }
-const permitted=s=>s&&Number.isFinite(s.height)&&s.slope<=46&&s.kind==='pianura';
+const permitted=s=>s&&Number.isFinite(s.height)&&s.slope<=MAX_GRADABLE_SLOPE&&s.kind==='pianura';
 function largestComponent(mask,n){
  const seen=new Uint8Array(mask.length);let best=0;
  for(let i=0;i<mask.length;i++){
@@ -58,7 +59,7 @@ export function chooseVillageTerrace(start,sample,{tile=.12,blocked=()=>false,ma
    const samples=[],levels=[];
    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const xx=x-half+2*half*i/(n-1),zz=z-half+2*half*j/(n-1),s=sample(xx,zz);
-    const ok=allowed(xx,zz,s)&&Math.abs(s.height-start.y)<=3;
+    const ok=allowed(xx,zz,s)&&Math.abs(s.height-start.y)<=MAX_ALTITUDE_FROM_START;
     samples.push(ok?s.height:null);if(ok)levels.push(s.height);
    }
    if(levels.length<samples.length*.55)continue;

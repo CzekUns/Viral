@@ -65,3 +65,16 @@ test('fallback can select a smaller terrace after a failed geometry validation',
  const html=readFileSync(new URL('../authentic.html',import.meta.url),'utf8');
  assert.match(html,/prepareVillageTerrain\(spawn,tiles-16\)/);
 });
+
+test('strong grading flattens grassy slopes with more than 2.4 units of vertical relief',()=>{
+ const sample=(x,z)=>({height:30+1.25*x,slope:Math.atan(1.25)*180/Math.PI,kind:'pianura'});
+ const p=chooseVillageTerrace({x:0,y:30,z:0},sample);
+ assert.ok(p&&p.tiles===64);
+ assert.equal(GRADE_MAX_DELTA,8);
+ assert.ok(Math.abs(sample(p.x+3,p.z).height-p.y)>2.4);
+ const ground=(x,z)=>({x,z,y:gradedHeight(x,sample(x,z).height,z,p)});
+ const village=validateVillageSite(p,ground,()=>({buildable:true}),{tiles:64});
+ assert.ok(village.ok);
+ assert.equal(village.validCount,4096);
+ assert.equal(gradedHeight(p.x+p.half+p.blend+1,40,p.z,p),40);
+});
