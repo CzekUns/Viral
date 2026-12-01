@@ -65,6 +65,9 @@ with zipfile.ZipFile(Path('gaia-rts/assets/FF9_GaiaRTS_Starter_Originali.zip')) 
   width={'VEC3':3,'VEC2':2,'SCALAR':1}[a['type']]
   typ={5125:'I',5126:'f',5123:'H'}[a['componentType']]
   return memoryview(glb)[p:p+a['count']*width*struct.calcsize(typ)].cast(typ)
+ # Diagnostic inventory: conversion groups the original city miniatures by material.
+ for m in doc['meshes']:
+  print('GAIA_MESH',m.get('name'),[(doc['materials'][p['material']].get('name'),doc['accessors'][p['attributes']['POSITION']].get('min'),doc['accessors'][p['attributes']['POSITION']].get('max')) for p in m['primitives']])
  mesh=next(m for m in doc['meshes'] if m.get('name')=='Terrain-material')
  prim=mesh['primitives'][0];positions=read_accessor(prim['attributes']['POSITION'])
  uv=read_accessor(prim['attributes']['TEXCOORD_0']);indices=read_accessor(prim['indices'])
