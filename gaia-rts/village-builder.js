@@ -5,7 +5,7 @@
 import {evaluateBuildingFootprint} from './terrain-zoning.js';
 import {canExpandCity,cityContains,cellFromWorld,CITY_TILE} from './city-builder.js';
 import {snapVillageOrigin,villageCellWorld} from './world-grid.js?v=checker-grid-v3';
-import {makeHouseSprite,safeHouseStyle,houseVariant,applyHouseTexture,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=cleyra-atlas-v1';
+import {makeHouseSprite,safeHouseStyle,houseVariant,applyHouseTexture,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=treno-atlas-v1';
 
 export const VILLAGE_TILES=16;
 export const VILLAGE_COSTS=Object.freeze({

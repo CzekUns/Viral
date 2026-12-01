@@ -4,8 +4,8 @@
  * unchanged. Smooth minification is preferable at small tactical zoom.
  */
 import {HOUSE_ATLAS_URI} from './house-atlas-preview.js?v=houses-highangle-256-20261130';
-export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia','cleyra']);
-export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia',cleyra:'Cleyra'});
+export const HOUSE_STYLES=Object.freeze(['alexandria','lindblum','burmecia','cleyra','treno']);
+export const HOUSE_LABELS=Object.freeze({alexandria:'Alexandria',lindblum:'Lindblum',burmecia:'Burmecia',cleyra:'Cleyra',treno:'Treno'});
 export const BURMECIA_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'burmecia-'+String(i+1).padStart(2,'0')));
 export const LINDBLUM_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'lindblum-'+String(i+1).padStart(2,'0')));
 export const LINDBLUM_HOUSES=Object.freeze(LINDBLUM_VARIANTS.slice(0,3));
@@ -14,6 +14,9 @@ export const BURMECIA_ATLAS_URL=new URL('./assets/buildings/burmecia-atlas-12.we
 export const CLEYRA_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'cleyra-'+String(i+1).padStart(2,'0')));
 export const CLEYRA_HOUSES=Object.freeze(CLEYRA_VARIANTS.slice(0,4));
 export const CLEYRA_ATLAS_URL=new URL('./assets/buildings/cleyra-atlas-12.webp',import.meta.url).href;
+export const TRENO_VARIANTS=Object.freeze(Array.from({length:12},(_,i)=>'treno-'+String(i+1).padStart(2,'0')));
+export const TRENO_HOUSES=Object.freeze(TRENO_VARIANTS.slice(0,4));
+export const TRENO_ATLAS_URL=new URL('./assets/buildings/treno-atlas-12.webp',import.meta.url).href;
 // Houses occupy a square 2×2 world-cell footprint. The projected diamond is √2 times its side.
 export const HOUSE_FOOTPRINT=2;
 export const houseSpriteWidth=(tile=.12,cells=HOUSE_FOOTPRINT)=>tile*cells*Math.SQRT2*.96;
@@ -21,7 +24,7 @@ export const DEFAULT_HOUSE_STYLE='alexandria';
 export const safeHouseStyle=style=>HOUSE_STYLES.includes(String(style||'').toLowerCase())?String(style).toLowerCase():DEFAULT_HOUSE_STYLE;
 export function houseVariant(style,index,textures){
  const safe=safeHouseStyle(style);
- const list=safe==='burmecia'?BURMECIA_VARIANTS:safe==='lindblum'?LINDBLUM_HOUSES:safe==='cleyra'?CLEYRA_HOUSES:null;
+ const list=safe==='burmecia'?BURMECIA_VARIANTS:safe==='lindblum'?LINDBLUM_HOUSES:safe==='cleyra'?CLEYRA_HOUSES:safe==='treno'?TRENO_HOUSES:null;
  if(!list)return safe;
  const key=list[((index%list.length)+list.length)%list.length];
  return textures?.[key]?key:safe;
@@ -42,7 +45,7 @@ export async function loadHouseAtlas(THREE){
  });
  // Keep old regional art as fallback; twelve approved new Burmecia variants are independent.
  const variants=[];
- for(const [city,url,keys] of [['Burmecia',BURMECIA_ATLAS_URL,BURMECIA_VARIANTS],['Lindblum',LINDBLUM_ATLAS_URL,LINDBLUM_VARIANTS],['Cleyra',CLEYRA_ATLAS_URL,CLEYRA_VARIANTS]]){
+ for(const [city,url,keys] of [['Burmecia',BURMECIA_ATLAS_URL,BURMECIA_VARIANTS],['Lindblum',LINDBLUM_ATLAS_URL,LINDBLUM_VARIANTS],['Cleyra',CLEYRA_ATLAS_URL,CLEYRA_VARIANTS],['Treno',TRENO_ATLAS_URL,TRENO_VARIANTS]]){
  try{
   const sheet=await new THREE.TextureLoader().loadAsync(url);
   variants.push(sheet);
@@ -59,6 +62,8 @@ export async function loadHouseAtlas(THREE){
  }
  textures.cleyra=textures[CLEYRA_HOUSES[0]]?.clone()||textures.burmecia.clone();
  textures.cleyra.needsUpdate=true;
+ textures.treno=textures[TRENO_HOUSES[0]]?.clone()||textures.alexandria.clone();
+ textures.treno.needsUpdate=true;
  return {textures,dispose(){Object.values(textures).forEach(t=>t.dispose());base.dispose();variants.forEach(t=>t.dispose())}};
 }
 export function applyHouseTexture(sprite,texture,width=houseSpriteWidth()){

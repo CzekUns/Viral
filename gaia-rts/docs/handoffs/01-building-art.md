@@ -26,3 +26,7 @@ Si è poi scelto di adattare la camera a isometria classica. Il passaggio inizia
 - Nuovo atlante `assets/buildings/lindblum-atlas-12.webp`, 1024×960, celle 256×320, alpha ripulita e punta inferiore normalizzata. Identità pietra calda, rame verde e meccanica.
 - Le prime tre celle sono abitazioni cicliche da 2×2; le altre nove sono edifici speciali, per ora visibili nell'anteprima dedicata su lotti reali 2×2. Non sostituiscono ancora magazzini/caserme geometrici, che hanno footprint diversi. Verifica visiva Android e allineamento effettivo ancora necessari.
 - Menu: Confronta 12 edifici Lindblum. La camera, i personaggi e la griglia non sono stati modificati.
+
+## Treno V01
+- Atlante `assets/buildings/treno-atlas-12.webp`, 1024×960, celle 256×320, alpha, edifici normalizzati a 232 px di larghezza e punta inferiore y=312. Pietra scura, ardesia, rame, tende bordeaux.
+- Prime quattro celle in rotazione come abitazioni 2×2; tutte le dodici nel confronto Treno. Restanti edifici non ancora collegati a tipi produttivi. Verifica visiva su griglia autentica ancora da completare.
