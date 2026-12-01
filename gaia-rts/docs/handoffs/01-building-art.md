@@ -30,3 +30,7 @@ Si è poi scelto di adattare la camera a isometria classica. Il passaggio inizia
 ## Treno V01
 - Atlante `assets/buildings/treno-atlas-12.webp`, 1024×960, celle 256×320, alpha, edifici normalizzati a 232 px di larghezza e punta inferiore y=312. Pietra scura, ardesia, rame, tende bordeaux.
 - Prime quattro celle in rotazione come abitazioni 2×2; tutte le dodici nel confronto Treno. Restanti edifici non ancora collegati a tipi produttivi. Verifica visiva su griglia autentica ancora da completare.
+
+## Villaggio dei Maghi Neri V02
+- Atlante `assets/buildings/blackmage-atlas-12.webp`, 1024×960, celle 256×320; palafitte approvate, scalette, porticati, paglia e legno. Alpha ripulita e bordi inferiori normalizzati; pivot standard approssimato sui pali a terra, verifica in-game necessaria.
+- Prime tre abitazioni cicliche 2×2; nove edifici speciali in anteprima dedicata. Stile selezionabile manualmente: nessuna nuova città madre o modifica allo spawn di Vivi. Camera, griglia e personaggi invariati.
