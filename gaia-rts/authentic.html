@@ -266,7 +266,10 @@ const camera=new THREE.OrthographicCamera(-200,200,120,-120,.1,9500);
 const MAP_WORLD_SIZE=1100,START_ZOOM=3.45,HERO_START_ZOOM=.65,MIN_ZOOM=.36,MAX_ZOOM=70;
 const UNIT_WORLD_HEIGHT=.083; // +28% for legibility beside the compact 2D houses.
 // True isometric camera: both ground axes project at ±30° to screen horizontal.
-const ISO_YAW=Math.PI/4,ISO_PITCH=Math.atan(1/Math.sqrt(2));
+// Default: rotate the original east-facing camera 90 degrees toward the south.
+// Preserve the original angle as an opt-in comparison, including its 2D assets.
+const originalCameraView=new URLSearchParams(location.search).get('camera')==='original';
+const ISO_YAW=originalCameraView?Math.PI/4:3*Math.PI/4,ISO_PITCH=Math.atan(1/Math.sqrt(2));
 let view={target:new THREE.Vector3(),span:START_ZOOM,yaw:ISO_YAW,pitch:ISO_PITCH};
 const orbitVector=()=>new THREE.Vector3(Math.sin(view.yaw)*Math.cos(view.pitch),Math.sin(view.pitch),Math.cos(view.yaw)*Math.cos(view.pitch));
 let world=null,worldAssets=[],unitAssets=[],unitRoles=[],worldMeshes=[],landMeshes=[],units=[],towns=[],selected=new Set(),gold=240,paused=false,ready=false;
@@ -307,7 +310,7 @@ function focusSquad(){
 
 // Lindblum remastered sprite, preserving original geometry for gameplay.
 const lindblumPreviewMode=new URLSearchParams(location.search).get('lindblum-preview');
-const lindblumPreviewEnabled=lindblumPreviewMode!=='0';
+const lindblumPreviewEnabled=originalCameraView&&lindblumPreviewMode!=='0';
 let lindblumPreviewTexture=null,lindblumPreviewState=null,lindblumPreviewStatus=null;
 const lindblumPreviewKey='private-lindblum-preview-v1';
 function clearLindblumPreview(){
@@ -434,7 +437,7 @@ function setupLindblumPreview(){
  // Alexandria: artist-supplied RGBA image with all three districts and bridges.
  // Only the 320 original castle triangles are hidden. The original district
  // surfaces, river banks, terrain index, collision and spawn logic stay intact.
- const alexandriaEnabled=new URLSearchParams(location.search).get('alexandria-remaster')!=='0';
+ const alexandriaEnabled=originalCameraView&&new URLSearchParams(location.search).get('alexandria-remaster')!=='0';
  const alexandriaLo=new THREE.Vector3(-1289.223,26.286,-704.003);
  const alexandriaHi=new THREE.Vector3(-1278.957,43.0655,-693.790);
  const alexandriaMask={value:0},alexandriaMaterials=new WeakSet();
