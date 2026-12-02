@@ -208,6 +208,7 @@ import {chooseVillageTerrace,gradeTriangle,gradingTerrainSample,classifiedGraded
 import {orthographicDepthRange} from './camera-depth.js?v=terrain-clip-v1';
 import {installWorldGrid} from './world-grid.js?v=checker-grid-v3';
 import {installMountainOcclusion} from './mountain-occlusion.js?v=1';
+import {CLEYRA,cleyraBoundsRaw,createCleyraSprite} from './cleyra-landmark.js?v=1';
 import {VILLAGE_COSTS,validateVillageSite,createGaiaVillage} from './village-builder.js?v=blackmage-atlas-v1';
 import {HOUSE_STYLES,HOUSE_LABELS,BURMECIA_VARIANTS,LINDBLUM_VARIANTS,CLEYRA_VARIANTS,TRENO_VARIANTS,BLACKMAGE_VARIANTS,loadHouseAtlas,makeHouseSprite,safeHouseStyle,HOUSE_FOOTPRINT,houseSpriteWidth} from './house-sprites.js?v=blackmage-atlas-v1';
 import {screenAlignedHousePositions} from './house-preview-layout.js?v=screen-row-v1';
@@ -517,7 +518,27 @@ function setupLindblumPreview(){
   }).catch(e=>console.warn('Alexandria original retained',e));
  }
 
+const cleyraEnabled=new URLSearchParams(location.search).get('cleyra-remaster')!=='0';
+let cleyraTexture=null,cleyraSprite=null;
+function clearCleyraRemaster(){
+ if(!cleyraSprite)return;
+ cleyraSprite.removeFromParent();cleyraSprite.material.dispose();cleyraSprite=null;
+}
+function applyCleyraRemaster(){
+ clearCleyraRemaster();
+ if(!world||!cleyraTexture||!cleyraEnabled)return;
+ cleyraSprite=createCleyraSprite(THREE,cleyraTexture,mapInfo);
+ scene.add(cleyraSprite);
+}
+function setupCleyraRemaster(){
+ if(!cleyraEnabled)return;
+ new THREE.TextureLoader().loadAsync('./assets/buildings/cleyra-overworld-remaster.webp?v=1').then(tex=>{
+  tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  cleyraTexture=tex;applyCleyraRemaster();
+ }).catch(e=>console.warn('Cleyra visual unavailable',e));
+}
 function fitWorld(gltf){
+ clearCleyraRemaster();
  clearAlexandriaRemaster();
  clearLindblumPreview();
  if(mountainOcclusion){mountainOcclusion.dispose();mountainOcclusion=null}
@@ -558,6 +579,7 @@ function fitWorld(gltf){
  setCamera();flash('Mappa originale importata: '+worldMeshes.length+' materiali 3D');
  if(lindblumPreviewEnabled&&lindblumPreviewTexture)setLindblumPreviewStatus(applyLindblumPreview()?'Lindblum: anteprima attiva':'Modello non compatibile: originale conservato');
  if(alexandriaTexture)applyAlexandriaRemaster();
+ if(cleyraTexture)applyCleyraRemaster();
 }
 function restoreOriginalTerrain(reindex=true){
  const changed=ungradedGeometries.size>0;
@@ -818,6 +840,12 @@ function setCity(name,rawX,rawZ,side){
  world?.traverse(o=>{if(!cityObject&&[key,'city'+key,key+'city','town'+key,key+'town'].includes(normalize(o.name)))cityObject=o});
  let where=toWorld(rawX,rawZ),source='regional-anchor',bounds=null;
  const original=ORIGINAL_CITY_MINIATURES[name];
+ if(name==='Cleyra'&&cleyraEnabled){
+  const b=cleyraBoundsRaw();
+  const cv=p=>new THREE.Vector3(p.x,p.y,p.z).sub(mapInfo.originalCenter).multiplyScalar(mapInfo.scale);
+  bounds=new THREE.Box3(cv(b.min),cv(b.max));
+  where=toWorld(CLEYRA.x,CLEYRA.z);source='restored-landmark';
+ }
  const hasOriginalMesh=worldMeshes.some(o=>/Object-material/i.test(o.name+' '+(Array.isArray(o.material)?o.material.map(m=>m?.name).join(' '):o.material?.name||'')));
  if(original&&hasOriginalMesh){
   const lo=toWorld(original.min.x,original.min.z),hi=toWorld(original.max.x,original.max.z);
@@ -1023,6 +1051,7 @@ async function startHeroGame(id){
   // Single coordinate source; named GLB landmarks take priority if available.
   const cityNames=new Set([...Object.keys(CITY_ANCHORS),...Object.keys(ORIGINAL_CITY_MINIATURES)]);
   for(const name of cityNames){const raw=CITY_ANCHORS[name]||ORIGINAL_CITY_MINIATURES[name].min;setCity(name,raw.x,raw.z,0)}
+  if(cleyraEnabled)setCity('Cleyra',CLEYRA.x,CLEYRA.z,0);
   const landmark=towns.find(t=>t.name===landmarkForHero(choice));
   if(!landmark)throw Error('Luogo di partenza non caricato');
   // Hero spawn only needs walkable ground. Founding remains a separate action
@@ -1612,6 +1641,7 @@ function tick(dt){
 window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);setCamera()});setCamera();
 setupLindblumPreview();
 setupAlexandriaRemaster();
+setupCleyraRemaster();
 function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;tick(dt);renderer.render(scene,camera);updateCityLabels();if(noticeUntil&&t>noticeUntil){noticeUntil=0;$('notice').classList.remove('visible')}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 async function boot(){
