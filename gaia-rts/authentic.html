@@ -399,6 +399,7 @@ function applyLindblumPreview(){
  const groundCap=createLindblumGroundCap();
  if(!groundCap){sprite.material.dispose();material.dispose();return false;}
  scene.add(sprite);obj.material=material;
+ if(alexandriaEnabled)maskAlexandriaMaterial(material);
  lindblumPreviewState={mesh:obj,originalMaterial,material,sprite,groundCap};return true;
 }
 function setLindblumPreviewStatus(message){if(lindblumPreviewStatus)lindblumPreviewStatus.textContent=message;}
@@ -429,7 +430,90 @@ function setupLindblumPreview(){
  loadSaved(lindblumPreviewKey).then(blob=>{if(!lindblumPreviewTexture)return blob instanceof Blob?loadLindblumPreviewFile(blob,false):loadDefault()}).catch(e=>{console.warn('Preview cache unavailable',e);if(!lindblumPreviewTexture)loadDefault().catch(err=>console.warn(err))});
 }
 
+
+ // Alexandria: artist-supplied RGBA image with all three districts and bridges.
+ // Only the 320 original castle triangles are hidden. The original district
+ // surfaces, river banks, terrain index, collision and spawn logic stay intact.
+ const alexandriaEnabled=new URLSearchParams(location.search).get('alexandria-remaster')!=='0';
+ const alexandriaLo=new THREE.Vector3(-1289.223,26.286,-704.003);
+ const alexandriaHi=new THREE.Vector3(-1278.957,43.0655,-693.790);
+ const alexandriaMask={value:0},alexandriaMaterials=new WeakSet();
+ let alexandriaTexture=null,alexandriaVisual=null;
+ function maskAlexandriaMaterial(material){
+  if(!material||Array.isArray(material)||alexandriaMaterials.has(material))return;
+  const previous=material.onBeforeCompile,priorKey=material.customProgramCacheKey.call(material);
+  material.onBeforeCompile=function(shader,renderer){
+   previous.call(this,shader,renderer);
+   shader.uniforms.gaiaAlexEnabled=alexandriaMask;shader.uniforms.gaiaAlexLo={value:alexandriaLo};shader.uniforms.gaiaAlexHi={value:alexandriaHi};
+   shader.vertexShader='varying vec3 gaiaAlexLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n gaiaAlexLocal=position;');
+   shader.fragmentShader='varying vec3 gaiaAlexLocal;\nuniform float gaiaAlexEnabled;\nuniform vec3 gaiaAlexLo;\nuniform vec3 gaiaAlexHi;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(gaiaAlexEnabled>0.5 && all(greaterThanEqual(gaiaAlexLocal,gaiaAlexLo)) && all(lessThanEqual(gaiaAlexLocal,gaiaAlexHi))) discard;');
+  };
+  material.customProgramCacheKey=()=>priorKey+'|alexandria-castle-mask-v1';
+  material.needsUpdate=true;alexandriaMaterials.add(material);
+ }
+ function clearAlexandriaRemaster(){
+  alexandriaMask.value=0;
+  if(!alexandriaVisual)return;
+  for(const m of alexandriaVisual){m.removeFromParent();m.geometry.dispose();m.material.dispose()}
+  alexandriaVisual=null;
+ }
+ function createAlexandriaWaterCap(){
+  const river=worldMeshes.find(m=>m.name==='River-material'||m.material?.name==='River-material');
+  if(!river||Array.isArray(river.material)||!river.material?.map)return null;
+  // Exact boundary edges of the original castle at lake level, audited from GLB.
+  const rim=[[-1289.21997,-699.86298],[-1285.06006,-704],[-1281.32996,-704],[-1280,-702.69110],[-1278.98999,-701.69501],[-1278.95996,-698.04712],[-1280,-697.03497],[-1283.25,-693.79303],[-1284.52002,-693.82397],[-1289.21997,-698.55511]];
+  const tris=THREE.ShapeUtils.triangulateShape(rim.map(p=>new THREE.Vector2(...p)),[]);
+  if(tris.length!==rim.length-2)return null;
+  const pos=[],uv=[];
+  for(const t of tris){const a=rim[t[0]],b=rim[t[1]],c=rim[t[2]];
+   const ny=(b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]);
+   for(const i of ny<0?[t[0],t[2],t[1]]:t){
+    const [x,z]=rim[i];pos.push(x,26.28910,z);
+    uv.push(.015+.96*(x+1289.21997)/10.26001,.515+.47*(z+704)/10.20697);
+   }
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const mat=river.material.clone();mat.side=THREE.DoubleSide;
+  const cap=new THREE.Mesh(geo,mat);cap.name='Alexandria lake visual cap';cap.raycast=()=>{};river.add(cap);return cap;
+ }
+ function applyAlexandriaRemaster(){
+  clearAlexandriaRemaster();if(!alexandriaEnabled||!world||!alexandriaTexture)return false;
+  const obj=worldMeshes.find(m=>m.name==='Object-material'||m.material?.name==='Object-material');
+  if(!obj||Array.isArray(obj.material))return false;
+  const p=obj.geometry.getAttribute('position'),idx=obj.geometry.getIndex(),v=new THREE.Vector3();
+  const inside=v=>v.x>=alexandriaLo.x&&v.x<=alexandriaHi.x&&v.y>=alexandriaLo.y&&v.y<=alexandriaHi.y&&v.z>=alexandriaLo.z&&v.z<=alexandriaHi.z;
+  let count=0,partial=0;
+  for(let i=0,n=idx?idx.count:p.count;i<n;i+=3){let hits=0;for(let k=0;k<3;k++)if(inside(v.fromBufferAttribute(p,idx?idx.getX(i+k):i+k)))hits++;if(hits===3)count++;else if(hits)partial++}
+  if(count!==320||partial!==0){console.warn('Alexandria geometry mismatch',count,partial);return false}
+  const cap=createAlexandriaWaterCap();if(!cap)return false;
+  // Fixed camera projection. Fit the image to the four original land components
+  // (castle + 3 districts) and the original sword tip. Raw-image x has crop +180.
+  const right=new THREE.Vector3(1,0,-1).normalize(),up=new THREE.Vector3(-1,2,-1).normalize(),front=new THREE.Vector3(1,1,1).normalize();
+  obj.updateWorldMatrix(true,false);
+  const corners=[[0,0],[1145,0],[1145,1073],[0,1073]];
+  const positions=[];
+  for(const [cx,y] of corners){const x=cx+180;
+   const sx=.019805130*x+.00173881738*y-422.722920;
+   const sy=.000564941703*x-.0203847926*y+844.680580;
+   const point=right.clone().multiplyScalar(sx).addScaledVector(up,sy).addScaledVector(front,-1118.50).applyMatrix4(obj.matrixWorld);positions.push(point.x,point.y,point.z);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,1,0,0,0],2));geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
+  const mat=new THREE.MeshBasicMaterial({map:alexandriaTexture,transparent:true,alphaTest:.025,depthWrite:false,depthTest:true,toneMapped:false,side:THREE.DoubleSide});
+  const art=new THREE.Mesh(geo,mat);art.name='Alexandria overworld remaster';art.raycast=()=>{};scene.add(art);
+  maskAlexandriaMaterial(obj.material);if(lindblumPreviewState?.originalMaterial)maskAlexandriaMaterial(lindblumPreviewState.originalMaterial);
+  alexandriaMask.value=1;alexandriaVisual=[art,cap];return true;
+ }
+ function setupAlexandriaRemaster(){
+  if(!alexandriaEnabled)return;
+  new THREE.TextureLoader().loadAsync('./assets/buildings/alexandria-overworld-remaster.webp?v=1').then(tex=>{
+   tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+   alexandriaTexture=tex;applyAlexandriaRemaster();
+  }).catch(e=>console.warn('Alexandria original retained',e));
+ }
+
 function fitWorld(gltf){
+ clearAlexandriaRemaster();
  clearLindblumPreview();
  if(worldGrid){worldGrid.dispose();worldGrid=null}
  restoreOriginalTerrain(false);
@@ -463,6 +547,7 @@ function fitWorld(gltf){
  // Original GLB already contains textured sea and islands. Do not overlay synthetic water.
  setCamera();flash('Mappa originale importata: '+worldMeshes.length+' materiali 3D');
  if(lindblumPreviewEnabled&&lindblumPreviewTexture)setLindblumPreviewStatus(applyLindblumPreview()?'Lindblum: anteprima attiva':'Modello non compatibile: originale conservato');
+ if(alexandriaTexture)applyAlexandriaRemaster();
 }
 function restoreOriginalTerrain(reindex=true){
  const changed=ungradedGeometries.size>0;
@@ -1516,6 +1601,7 @@ function tick(dt){
 }
 window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);setCamera()});setCamera();
 setupLindblumPreview();
+setupAlexandriaRemaster();
 function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;tick(dt);renderer.render(scene,camera);updateCityLabels();if(noticeUntil&&t>noticeUntil){noticeUntil=0;$('notice').classList.remove('visible')}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 async function boot(){
