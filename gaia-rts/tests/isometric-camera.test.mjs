@@ -20,8 +20,8 @@ test('drag and joystick compensate for the foreshortened ground axis',()=>{
  assert.ok(html.includes('-dy*amount/Math.sin(view.pitch)'));
 });
 
-test('old-angle remaster sprites are enabled only in the original camera view',()=>{
+test('Lindblum remaster works at both camera angles; Alexandria stays at the original angle',()=>{
  assert.ok(html.includes("get('camera')==='original'"));
- assert.ok(html.includes("const lindblumPreviewEnabled=originalCameraView&&lindblumPreviewMode!=='0'"));
+ assert.ok(html.includes("const lindblumPreviewEnabled=lindblumPreviewMode!=='0'"));
  assert.ok(html.includes("const alexandriaEnabled=originalCameraView&&new URLSearchParams(location.search).get('alexandria-remaster')!=='0'"));
 });

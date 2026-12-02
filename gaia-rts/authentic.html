@@ -312,7 +312,7 @@ function focusSquad(){
 
 // Lindblum remastered sprite, preserving original geometry for gameplay.
 const lindblumPreviewMode=new URLSearchParams(location.search).get('lindblum-preview');
-const lindblumPreviewEnabled=originalCameraView&&lindblumPreviewMode!=='0';
+const lindblumPreviewEnabled=lindblumPreviewMode!=='0';
 let lindblumPreviewTexture=null,lindblumPreviewState=null,lindblumPreviewStatus=null;
 const lindblumPreviewKey='private-lindblum-preview-v1';
 function clearLindblumPreview(){
