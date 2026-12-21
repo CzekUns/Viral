@@ -9,9 +9,9 @@ const usable=(img)=>img.complete&&img.naturalWidth>0;
 export function drawRasterBackdrop(g,{pom=false,camX=0,vertical=false}={}){
  if(!usable(romanSite))return false;
  // Soft background movement: never move the backdrop at the speed of the player.
- const drift=vertical?0:(camX*.1)%350;
+ const drift=vertical?0:(camX*.055)%105;
  g.save();
- g.drawImage(romanSite,-drift,0,960+350,540);
+ g.drawImage(romanSite,-drift,-20,1080,608);
  if(pom){g.fillStyle='rgba(190,90,58,.17)';g.fillRect(0,0,960,540)}
  g.restore();
  return true;
