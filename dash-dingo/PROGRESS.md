@@ -60,3 +60,8 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - `node --check dash-dingo/campaign.mjs` superato; suite storica `node dash-dingo/test.mjs` 14/14 superata, ma riguarda esclusivamente il prototipo precedente.
 - **0/40 livelli accettati:** i percorsi sono una build sperimentale e non soddisfano i criteri di level design, boss originali, animazioni, audio, playtest e QA della roadmap. Il contatore di gioco 0/8 misura solo questa build. Nessun aggiornamento P0–P9 viene dichiarato completato.
 - Da verificare: navigazione su browser mobile, raggiungibilità di tutte le piattaforme, fine di tutti gli 8 percorsi, boss, salvataggi e URL pubblicato.
+
+## Correzione percorsi — 2026-12-21
+
+- Commit `7664f325709c166c517aa6d55e49b7b2685274e7`: ridotto il salto verticale fra piattaforme orizzontali da 52 a 28 unità per fascia; checkpoint intermedio acquisito soltanto con personaggio a terra. Si tratta di correzioni del prototipo sperimentale, **non** di accettazione dei livelli definitivi.
+- Da validare con test fisici e browser: portata dei salti, camera verticale, boss, tutti gli otto traguardi, salvataggi e UI touch. Il totale rimane **0/40 livelli accettati**.
