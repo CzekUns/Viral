@@ -53,3 +53,10 @@ Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo 
 ## Formato aggiornamento
 
 Data · milestone e stato · commit · livelli/boss/frammenti accettati · test (automatico/manuale, dispositivo e versione) · difetti aperti · URL effettivamente verificato · prossimo task.
+
+## Build campagna sperimentale — 2026-12-21
+
+- Nuovo entrypoint `index.html` con `campaign.mjs`: mappa di Roma e Pompei, 8 percorsi generati da configurazione H/V, raccolta frammenti, checkpoint, nemici, guardiani elementari, tasti e touch, save locale. Asset originali disegnati nel canvas.
+- `node --check dash-dingo/campaign.mjs` superato; suite storica `node dash-dingo/test.mjs` 14/14 superata, ma riguarda esclusivamente il prototipo precedente.
+- **0/40 livelli accettati:** i percorsi sono una build sperimentale e non soddisfano i criteri di level design, boss originali, animazioni, audio, playtest e QA della roadmap. Il contatore di gioco 0/8 misura solo questa build. Nessun aggiornamento P0–P9 viene dichiarato completato.
+- Da verificare: navigazione su browser mobile, raggiungibilità di tutte le piattaforme, fine di tutti gli 8 percorsi, boss, salvataggi e URL pubblicato.
