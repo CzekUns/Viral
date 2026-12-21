@@ -1,9 +1,9 @@
 // Hand-illustrated PNG assets are the primary rendering path.
 // Canvas primitives only remain as fallbacks while files load.
 const load=(url)=>{const img=new Image();img.decoding='async';img.src=url;return img};
-const romanSite=load('./assets/roma-excavation-bg.png');
+const romanSite=load('./assets/roma-excavation-bg.webp');
 const explorer=load('./assets/dash-explorer-raster.png');
-const masonry=load('./assets/ruins-platform-tile.png');
+const masonry=load('./assets/ruins-platform-tile.webp');
 const usable=(img)=>img.complete&&img.naturalWidth>0;
 
 export function drawRasterBackdrop(g,{pom=false,camX=0,vertical=false}={}){
