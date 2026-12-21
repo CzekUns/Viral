@@ -97,3 +97,9 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Commit `5beb30818219ca114a0a616c798e15ab7d49924b`: aggiunta regressione su durata dell'hitbox in `combat.test.mjs`.
 - Commit `957dd2be2b894b08516e1d495c5eed79f1bb190f`: indicatore visivo di preavviso boss e filtro degli eventi keydown ripetuti per salto/attacco.
 - Verifica locale: eseguito Node.js su una copia testuale del modulo di combattimento e test di attacco persistente/danno, superato. Non è stato eseguito un playtest del browser né l'intera suite dal checkout GitHub. Campagna definitiva sempre 0/40 livelli accettati.
+
+## Revisione archeologica della grafica — 2026-12-21
+
+- `feb2f9edd2c785f2a2c46b9ac029eb591b424b3d`: nuovo renderer `scenery.mjs` per rovine cartoon, archi danneggiati, colonne spezzate, vegetazione, staccionate da scavo e Vesuvio in lontananza per Pompei; creature originali al posto di legionari.
+- `43d30a985baf1ba5db74319e2347ac51e3c7b85d`: integrato il renderer archeologico nella campagna 2D laterale; rimosso dal rendering il fondale del portone intatto.
+- Stato: implementazione grafica incrementale; sprite sheet definitivi e collaudo visivo in browser ancora da completare. Nessun livello finale accettato.
