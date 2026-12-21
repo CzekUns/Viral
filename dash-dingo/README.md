@@ -1,3 +1,14 @@
+# Dash Dingo — progetto platform d'avventura
+
+## Produzione v1.0
+
+- [Roadmap completa 0–100](ROADMAP.md): campagna originale da 36 livelli, 9 mondi e 9 boss, scorrimento H/V, asset, gameplay, QA e pubblicazione.
+- [Registro di avanzamento](PROGRESS.md): stato e verifiche effettive.
+
+La roadmap v1.0 definisce una nuova avventura originale con identità propria. Il prototipo descritto di seguito è uno storico tecnico, non un vincolo per i nuovi livelli o asset.
+
+---
+
 # Dash Dingo — vertical slice v0.2
 Fan prototype non ufficiale. Nessuna risorsa originale del cartone viene distribuita nel repository. Asset SVG ridisegnati e modulari; reference private su Drive. Camera 2.5D fissa, cortile a prospettiva obliqua, scalinata laterale. Portone (3 colpi), recipiente, tre koala, tre cristalli, due varchi da saltare, vittoria e sconfitta. Frecce/WASD, spazio, X, R; touch multipunto. Test: node test.mjs. 14 verifiche logiche e una partita completa simulata con input a 60 Hz: vittoria, 3/3 cristalli e 3 vite. Scalinata verso sinistra come nel video. Verifica visuale e deploy non confermati. I raccordi, le regole e i collezionabili sono scelte di prototipazione, non una riproduzione integrale del gioco immaginario. Le animazioni sono pose SVG di prova, da rifinire.
 
