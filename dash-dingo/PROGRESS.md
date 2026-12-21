@@ -72,3 +72,8 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Commit `fb94a187887810f2f1ce1534c442cf9893f6058b`: sostituita la disposizione delle piattaforme con un tracciato a zig-zag senza salti orizzontali estremi.
 - Commit `f0d65250fdcd31913171d283786f3ebffb7a3920`: aggiunto `campaign-geometry.test.mjs` con assert di raggiungibilità teorica e altezza degli step; **non ancora eseguito in un ambiente Node in questa sessione**.
 - Restano necessari playtest reali e verifica di boss, telecamera, salvataggi e dispositivi mobili. I livelli definitivi accettati restano **0/40**.
+
+## Controlli platform — 2026-12-21
+
+- Commit `bbcab2f5cba6de5e9121f6025db7e5001ddab6e4`: implementati jump buffer di 130 ms e coyote time di 90 ms nel motore `campaign.mjs`, con reset dei timer alla morte. Migliora la tolleranza degli input ai bordi e prima dell'atterraggio, particolarmente sui controlli touch.
+- Codice salvato su `main`; test browser e regressione di gameplay ancora da eseguire. Nessun livello della campagna definitiva è stato accettato.
