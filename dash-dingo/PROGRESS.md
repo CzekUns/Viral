@@ -77,3 +77,10 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 
 - Commit `bbcab2f5cba6de5e9121f6025db7e5001ddab6e4`: implementati jump buffer di 130 ms e coyote time di 90 ms nel motore `campaign.mjs`, con reset dei timer alla morte. Migliora la tolleranza degli input ai bordi e prima dell'atterraggio, particolarmente sui controlli touch.
 - Codice salvato su `main`; test browser e regressione di gameplay ancora da eseguire. Nessun livello della campagna definitiva è stato accettato.
+
+## Combattimento a due fasi — 2026-12-21
+
+- Commit `07b61d2ae10990cb3939b23bae5e5c2cc089f827`: aggiunto modulo puro `combat.mjs` con hitbox direzionali, boss da 6 HP, due fasi, recupero, stordimento e area d'attacco.
+- Commit `48960b25cb6ce73030ba263569756edb8298f96d`: collegati i combattimenti al motore `campaign.mjs`; telegraph dell'attacco e HUD aggiornato.
+- Commit `c47205393af3f44511577c4441bfa0d59a4e929e`: aggiunti test unitari `combat.test.mjs`. Lo stesso codice dei test è stato eseguito localmente in Node e ha superato gli assert; non equivale a un playtest della build GitHub.
+- Boss ancora sperimentali: nessuno dei 10 boss definitivi è accettato. Verificare su browser raggiungibilità, timing, bilanciamento e animazioni.
