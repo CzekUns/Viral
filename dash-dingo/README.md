@@ -1,5 +1,9 @@
 # Dash Dingo — progetto platform d'avventura
 
+## Build sperimentale
+
+L’entrypoint `index.html` carica `campaign.mjs`, nuova build originale con otto percorsi giocabili impostati per Roma e Pompei. Sono layout preliminari: non sono gli otto livelli definitivi della roadmap né la campagna completa. La vecchia demo e i suoi asset rimangono nel repository come storico tecnico; la nuova build non li carica. Lo stato verificato è in `PROGRESS.md`.
+
 ## Produzione v1.0
 
 - [Roadmap completa 0–100](ROADMAP.md): campagna originale da 40 livelli, 10 mondi e 10 boss, scorrimento H/V, asset, gameplay, QA e pubblicazione.
