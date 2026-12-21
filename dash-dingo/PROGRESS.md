@@ -90,3 +90,10 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Commit `c9ad81b309b3e59fa0c0bec7ae4b65c4c0db77ce`: aggiunto `visuals.mjs`, animazione originale procedurale del dingo (corsa, salto, attacco, coda) e particelle temporizzate.
 - Commit `3f104c3df923954a901160e90f2dd921a9395479`: collegati rendering, effetti dei colpi e dei danni al loop di gioco.
 - Modifiche salvate su `main`, ma **non collaudate in browser né approvate artisticamente**. Nessuno spritesheet definitivo o livello finale accettato. Verificare su desktop/mobile frame rate, sincronizzazione e resa visiva.
+
+## Boss: finestre d'attacco e telegraph — 2026-12-21
+
+- Commit `9b43be2b6e37078033ddb43ebb7d017844a320d8`: l'hitbox del boss rimane attiva per tutta la durata dell'attacco; separati windup, attacco e recupero; contatore attacchi.
+- Commit `5beb30818219ca114a0a616c798e15ab7d49924b`: aggiunta regressione su durata dell'hitbox in `combat.test.mjs`.
+- Commit `957dd2be2b894b08516e1d495c5eed79f1bb190f`: indicatore visivo di preavviso boss e filtro degli eventi keydown ripetuti per salto/attacco.
+- Verifica locale: eseguito Node.js su una copia testuale del modulo di combattimento e test di attacco persistente/danno, superato. Non è stato eseguito un playtest del browser né l'intera suite dal checkout GitHub. Campagna definitiva sempre 0/40 livelli accettati.
