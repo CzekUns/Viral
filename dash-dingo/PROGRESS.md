@@ -4,7 +4,7 @@ Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo 
 
 **Ultimo aggiornamento:** 2026-12-21  
 **Progressione accettata:** 0/100 (roadmap pronta, P0 da completare)  
-**Campagna definitiva:** 0/36 livelli accettati · 0/9 boss accettati · 0/108 frammenti verificati  
+**Campagna definitiva:** 0/40 livelli accettati · 0/10 boss accettati · 0/120 frammenti verificati  
 **Prototipo precedente:** v0.3, distinto dalla campagna definitiva. Link storico: https://czekuns.github.io/Viral/dash-dingo/index.html — deployment attuale non verificato in questa sessione.
 
 | Milestone | Punti | Stato | Evidenza / commit |
@@ -12,10 +12,10 @@ Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo 
 | P0 Audit e identità | 5 | Aperto | Roadmap definita; audit artistico e tecnico, guida originale e baseline test ancora da fare. |
 | P1 Core platform | 12 | Aperto | — |
 | P2 Vertical slice reale | 13 | Aperto | — |
-| P3 Mediterraneo e deserto | 12 | Aperto | — |
-| P4 Fiumi e foreste | 12 | Aperto | — |
-| P5 Montagne e Asia | 14 | Aperto | — |
-| P6 Indocina e finale | 14 | Aperto | — |
+| P3 Pompei, Mediterraneo e deserto | 15 | Aperto | — |
+| P4 Fiumi e foreste | 11 | Aperto | — |
+| P5 Montagne e Asia | 13 | Aperto | — |
+| P6 Indocina e finale | 13 | Aperto | — |
 | P7 Completamento prodotto | 9 | Aperto | — |
 | P8 QA / bilanciamento | 6 | Aperto | — |
 | P9 Release v1.0 | 3 | Aperto | — |
@@ -26,6 +26,7 @@ Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo 
 | Capitolo | Livelli | Accettati | Boss |
 |---|---|---:|---:|
 | Roma | R01–R04 | 0/4 | 0/1 |
+| Pompei | POM01–POM04 | 0/4 | 0/1 |
 | Grecia | G01–G04 | 0/4 | 0/1 |
 | Egitto | E01–E04 | 0/4 | 0/1 |
 | Mesopotamia | M01–M04 | 0/4 | 0/1 |
@@ -46,6 +47,8 @@ Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo 
 
 - 2026-12-21: ROADMAP.md inserita nel ramo main, commit 6e8b60955e7907f144f86b8c5ce4691f489dc81b. Letto README v0.3; lo storico dichiara 14 verifiche logiche, ma non rieseguite in questo intervento.
 - Nessun nuovo livello o sprite è stato completato in questo intervento documentale; nessun deploy nuovo.
+
+- 2026-12-21: aggiunto il capitolo Pompei/Vesuvio con quattro livelli e boss dedicato. Nuovo obiettivo 40 livelli (20 H + 20 V), 10 boss, 120 frammenti. Roadmap aggiornata nel commit 0f67f4a5ea9e87346515fce5ce0514bb6949eb61; solo progettazione, nessun progresso accettato aggiuntivo.
 
 ## Formato aggiornamento
 
