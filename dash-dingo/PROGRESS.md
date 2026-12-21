@@ -65,3 +65,10 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 
 - Commit `7664f325709c166c517aa6d55e49b7b2685274e7`: ridotto il salto verticale fra piattaforme orizzontali da 52 a 28 unità per fascia; checkpoint intermedio acquisito soltanto con personaggio a terra. Si tratta di correzioni del prototipo sperimentale, **non** di accettazione dei livelli definitivi.
 - Da validare con test fisici e browser: portata dei salti, camera verticale, boss, tutti gli otto traguardi, salvataggi e UI touch. Il totale rimane **0/40 livelli accettati**.
+
+## Implementazione motore — 2026-12-21
+
+- Commit `800720f599396eb97eb5648ce34263437c87b96c`: corrette geometrie e altezza dei percorsi verticali sperimentali.
+- Commit `fb94a187887810f2f1ce1534c442cf9893f6058b`: sostituita la disposizione delle piattaforme con un tracciato a zig-zag senza salti orizzontali estremi.
+- Commit `f0d65250fdcd31913171d283786f3ebffb7a3920`: aggiunto `campaign-geometry.test.mjs` con assert di raggiungibilità teorica e altezza degli step; **non ancora eseguito in un ambiente Node in questa sessione**.
+- Restano necessari playtest reali e verifica di boss, telecamera, salvataggi e dispositivi mobili. I livelli definitivi accettati restano **0/40**.
