@@ -2,7 +2,7 @@
 
 ## Produzione v1.0
 
-- [Roadmap completa 0–100](ROADMAP.md): campagna originale da 36 livelli, 9 mondi e 9 boss, scorrimento H/V, asset, gameplay, QA e pubblicazione.
+- [Roadmap completa 0–100](ROADMAP.md): campagna originale da 40 livelli, 10 mondi e 10 boss, scorrimento H/V, asset, gameplay, QA e pubblicazione.
 - [Registro di avanzamento](PROGRESS.md): stato e verifiche effettive.
 
 La roadmap v1.0 definisce una nuova avventura originale con identità propria. Il prototipo descritto di seguito è uno storico tecnico, non un vincolo per i nuovi livelli o asset.
