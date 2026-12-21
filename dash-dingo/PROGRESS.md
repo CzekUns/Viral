@@ -111,3 +111,12 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Texture di piattaforme in pietra illustrata: `assets/ruins-platform-tile.webp` (56 KB); PNG originale conservato.
 - `raster-art.mjs` e `campaign.mjs` usano concretamente gli asset nel rendering; le precedenti forme Canvas rimangono solo come fallback prima del caricamento.
 - **Verifica**: controllo di sintassi JavaScript eseguito sui moduli sorgenti GitHub della campagna, del rendering raster e dei moduli già presenti. Manca ancora playtest visivo reale tramite browser; fondale Pompei distinto e sprite animati sono da produrre. Nessun livello finale accettato.
+
+## Nuova coppia di livelli giocabili WE / NS — 2026-12-21
+
+- Cartella `dash-dingo/duo/`: 2 percorsi dimostrativi realmente implementati, indipendenti dall’Atlante sperimentale di 8 percorsi.
+- WE: scorrimento laterale 2D, salto/coyote-time, sei gemme, nemici, colpi, checkpoint, traguardo e platforming.
+- NS: avanzamento da sud verso nord con sprite retro/frontali, sterzata laterale, oggetti da evitare, sette gemme e masso inseguitore. Il tasto giù consente di tornare verso sud.
+- Asset illustrati: atlas PNG da 14 pose del protagonista, atlas PNG da 15 elementi, 2 fondali raster dalle tavole approvate e masso separato; nessun SVG geometrico usato per protagonista/piattaforme.
+- Test: `duo/tests/smoke.py`, eseguito in Chromium locale sia landscape sia portrait, ha verificato rendering, assenza di errori JS, avvio di entrambi i percorsi e risposta ai controlli. **Non è ancora un test di completamento manuale del livello dall’inizio alla fine né una verifica del deploy GitHub Pages.**
+- Lo stato della roadmap principale **resta 0/40 livelli definitivi accettati** finché i due percorsi non superano QA completa e rifinitura.
