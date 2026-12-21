@@ -84,3 +84,9 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Commit `48960b25cb6ce73030ba263569756edb8298f96d`: collegati i combattimenti al motore `campaign.mjs`; telegraph dell'attacco e HUD aggiornato.
 - Commit `c47205393af3f44511577c4441bfa0d59a4e929e`: aggiunti test unitari `combat.test.mjs`. Lo stesso codice dei test è stato eseguito localmente in Node e ha superato gli assert; non equivale a un playtest della build GitHub.
 - Boss ancora sperimentali: nessuno dei 10 boss definitivi è accettato. Verificare su browser raggiungibilità, timing, bilanciamento e animazioni.
+
+## Animazione e feedback visivo — 2026-12-21
+
+- Commit `c9ad81b309b3e59fa0c0bec7ae4b65c4c0db77ce`: aggiunto `visuals.mjs`, animazione originale procedurale del dingo (corsa, salto, attacco, coda) e particelle temporizzate.
+- Commit `3f104c3df923954a901160e90f2dd921a9395479`: collegati rendering, effetti dei colpi e dei danni al loop di gioco.
+- Modifiche salvate su `main`, ma **non collaudate in browser né approvate artisticamente**. Nessuno spritesheet definitivo o livello finale accettato. Verificare su desktop/mobile frame rate, sincronizzazione e resa visiva.
