@@ -19,3 +19,7 @@ Non usare ricerche immagini generiche come sostituti delle reference.
 
 ## Stato
 Reference esaminate; le immagini in Drive `portale_nella_giungla_con_dash_dingo.png` e `guardiano_dingo_al_cancello_inca.png` sono materiale complementare. Non sono ancora state prodotte le sprite sheet definitive. Nessun obbligo di 2.5D: priorità a sprite e scenari 2D laterali di qualità cartoon, coerenti con le reference.
+
+## Vincolo narrativo e visivo — archeologi nelle rovine (confermato dall'utente)
+
+**Dash Dingo si svolge in un'avventura archeologica, non nell'antica Roma.** I protagonisti sono esploratori/archeologi che attraversano resti di civiltà passate. Roma, Pompei e ogni altro mondo sono siti archeologici: colonne spezzate, architravi crollati, mosaici dissotterrati, vegetazione spontanea, impalcature e strumenti da scavo, manufatti e cunicoli. Non rappresentare una città romana ancora abitata, né soldati romani in servizio, né scene quotidiane dell'epoca. I nemici devono essere creature del sito, automi di fantasia o antagonisti contemporanei coerenti con l'avventura. La grafica rimane cartoon 2D laterale, basata sulle reference conservate nel progetto.
