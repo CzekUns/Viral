@@ -103,3 +103,11 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - `feb2f9edd2c785f2a2c46b9ac029eb591b424b3d`: nuovo renderer `scenery.mjs` per rovine cartoon, archi danneggiati, colonne spezzate, vegetazione, staccionate da scavo e Vesuvio in lontananza per Pompei; creature originali al posto di legionari.
 - `43d30a985baf1ba5db74319e2347ac51e3c7b85d`: integrato il renderer archeologico nella campagna 2D laterale; rimosso dal rendering il fondale del portone intatto.
 - Stato: implementazione grafica incrementale; sprite sheet definitivi e collaudo visivo in browser ancora da completare. Nessun livello finale accettato.
+
+## Art raster illustrata integrata — 2026-12-21
+
+- Nuovo fondale originale di rovine romane: `assets/roma-excavation-bg.webp` (485 KB), da illustrazione con strumenti da archeologo, vegetazione e resti di acquedotto; PNG originale conservato.
+- Protagonista in PNG trasparente: `assets/dash-explorer-raster.png` (181 KB). È **una posa illustrata**, non ancora una sprite sheet di animazioni originali.
+- Texture di piattaforme in pietra illustrata: `assets/ruins-platform-tile.webp` (56 KB); PNG originale conservato.
+- `raster-art.mjs` e `campaign.mjs` usano concretamente gli asset nel rendering; le precedenti forme Canvas rimangono solo come fallback prima del caricamento.
+- **Verifica**: controllo di sintassi JavaScript eseguito sui moduli sorgenti GitHub della campagna, del rendering raster e dei moduli già presenti. Manca ancora playtest visivo reale tramite browser; fondale Pompei distinto e sprite animati sono da produrre. Nessun livello finale accettato.
