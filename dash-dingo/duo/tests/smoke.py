@@ -5,7 +5,7 @@ from playwright.async_api import async_playwright
 root=Path(__file__).resolve().parents[1]
 html=(root/'index.html').read_text(encoding='utf-8')
 render=(root/'render.mjs').read_text(encoding='utf-8').replace('export {ART};','').replace('export function','function')
-for filename in ('hero-atlas.png','props-atlas.png','boulder.png','we-background.webp','ns-background.webp'):
+for filename in ('hero-atlas.png','props-atlas.png','boulder.png','colossus.png','we-background.webp','ns-background.webp'):
     path='./assets/'+filename
     kind='webp' if filename.endswith('webp') else 'png'
     data=base64.b64encode((root/'assets'/filename).read_bytes()).decode()
@@ -31,6 +31,7 @@ async def main():
         await page.keyboard.down('ArrowUp');await page.wait_for_timeout(450);await page.keyboard.up('ArrowUp')
         after=await page.evaluate('window.__dashTest.getState()')
         assert after['mode']=='ns' and after['z']>before['z']+60,(tag,before,after)
+        assert after['colossusDistance']<before['colossusDistance'],(tag,before,after)
         assert not errors,errors
         print('PASS',tag,'WE and NS controls/rendering')
         await page.close()

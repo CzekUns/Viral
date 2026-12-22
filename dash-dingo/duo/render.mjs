@@ -1,4 +1,4 @@
-const FILES={heroes:'./assets/hero-atlas.png',props:'./assets/props-atlas.png',boulder:'./assets/boulder.png',we:'./assets/we-background.webp',ns:'./assets/ns-background.webp'};
+const FILES={heroes:'./assets/hero-atlas.png',props:'./assets/props-atlas.png',boulder:'./assets/boulder.png',we:'./assets/we-background.webp',ns:'./assets/ns-background.webp',colossus:'./assets/colossus.png'};
 const HEROES=['side-idle','side-run-a','side-run-b','side-jump','side-attack','side-hurt',...Array.from({length:4},(_,i)=>'north-'+i),...Array.from({length:4},(_,i)=>'south-'+i)];
 const PROPS=['gate-frame','gate-door','grass-long','grass-tall','grass-small','plant','totem-small','critter','gem','stair-short','stair-medium','stair-large','stone-carved','stone-pillar','torch'];
 function loader(url){return new Promise((ok,fail)=>{let im=new Image();im.onload=()=>ok(im);im.onerror=()=>fail(new Error('Asset non trovato: '+url));im.src=url})}

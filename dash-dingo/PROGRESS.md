@@ -120,3 +120,10 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Asset illustrati: atlas PNG da 14 pose del protagonista, atlas PNG da 15 elementi, 2 fondali raster dalle tavole approvate e masso separato; nessun SVG geometrico usato per protagonista/piattaforme.
 - Test: `duo/tests/smoke.py`, eseguito in Chromium locale sia landscape sia portrait, ha verificato rendering, assenza di errori JS, avvio di entrambi i percorsi e risposta ai controlli. **Non è ancora un test di completamento manuale del livello dall’inizio alla fine né una verifica del deploy GitHub Pages.**
 - Lo stato della roadmap principale **resta 0/40 livelli definitivi accettati** finché i due percorsi non superano QA completa e rifinitura.
+
+## Prototipo NS corretto: incontro al colosso (22 dicembre 2026)
+
+- Modificato **solo** `dash-dingo/duo/` per il percorso NS: prospettiva in profondità dietro al personaggio, strada convergente, colosso in fondo, ostacoli e creature che arrivano dalla distanza, sassi lanciati dal guardiano e spostamento laterale/salto. Il gioco WE laterale è preservato.
+- Asset originale `colossus.png` assemblato da elementi del raster archeologico approvato. Non è arte finale; rimane da rifinire visivamente.
+- Test locali Chromium desktop landscape e mobile portrait superati: caricamento raster, input NS in avanti e avvicinamento al colosso, input WE verso destra, assenza di errori JS. Non certifica la giocabilità di tutto il livello fino alla vittoria.
+- **Campagna definitiva invariata: 0/40 livelli accettati.**

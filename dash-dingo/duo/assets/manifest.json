@@ -178,5 +178,9 @@
     ]
   },
   "cell": 256,
-  "propCell": 320
+  "propCell": 320,
+  "special": {
+    "colossus": "colossus.png",
+    "note": "Original stone guardian composited from the approved raster archeology tiles; 2D perspective target."
+  }
 }
