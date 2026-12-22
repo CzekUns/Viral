@@ -127,3 +127,12 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Asset originale `colossus.png` assemblato da elementi del raster archeologico approvato. Non è arte finale; rimane da rifinire visivamente.
 - Test locali Chromium desktop landscape e mobile portrait superati: caricamento raster, input NS in avanti e avvicinamento al colosso, input WE verso destra, assenza di errori JS. Non certifica la giocabilità di tutto il livello fino alla vittoria.
 - **Campagna definitiva invariata: 0/40 livelli accettati.**
+
+## Prototipo ibrido 3D + sprite — 22 dicembre 2026
+
+- Nuova build **separata e non distruttiva** `dash-dingo/hybrid/`: mondo 3D per **WE** (6 segmenti con salti/gap, 4 creature, 6 gemme, checkpoint, portone e archi) e **NS** (strada 3D, 10 ostacoli, 7 gemme, rocce lanciate e colosso in fondo).
+- Codice `engine.mjs`: rendering nativo WebGL2 con triangoli e toon-lighting, billboards alfa con ritagli stretti dagli atlas approvati; fallback Canvas2D con proiezione degli stessi mesh. Nessuna dipendenza CDN.
+- `world.mjs`: terreno, rovine e corridoio tridimensionale, `game.mjs`: camera WE/NS con smorzamento, look-ahead, adattamento ai salti, lieve shake e focus finale; touch e tastiera in `index.html`.
+- Eseguito `node --check` sui tre moduli e `tests/geometry.mjs`: **PASS**. Eseguito `tests/smoke.py` in Chromium headless, desktop landscape e mobile portrait: **PASS** per avvio, sprite e avanzamento WE/NS, nessun errore JS (backend Canvas2D).
+- Eseguito `tests/webgl-contract.py`: **PASS** su un contesto WebGL simulato, oltre 2700 draw calls e nessuna eccezione JS. **Non** equivale a test shader/GPU reali: il browser di test non espone WebGL2.
+- La campagna definitiva rimane **0/40 livelli accettati**. Da fare: playtest fino al traguardo, QA WebGL2 su hardware reale, asset ambientali definitivi, boss completo, altri mondi/audio e rifinitura cinematografica.
