@@ -32,3 +32,13 @@ Questa è una **vertical slice**, non una campagna conclusa. Geometria 3D con de
 - **Contatto personaggio–terreno:** ombra morbida proiettata sul piano orizzontale sotto Dash, sia WE sia NS. Intensità ridotta durante i salti; non sostituisce nessuno sprite già approvato.
 - **Telecamera:** piccolo feedback visivo agli atterraggi pesanti nel livello WE e maggiore risposta al salto NS, mantenendo lo smorzamento già presente.
 - Test: `node tests/geometry.mjs`, `node tests/ink.mjs`, `python tests/smoke.py` su Chromium landscape/portrait (fallback Canvas) e `python tests/webgl-contract.py` (contesto WebGL simulato). **La compilazione degli shader e la qualità su GPU fisica restano da verificare su un browser WebGL2 reale.**
+
+## Character Polish — 23 dicembre 2026
+
+- `character.mjs` contiene un **controller grafico indipendente dalla fisica** che decide frame WE/NS, corsa legata al tempo, piccolo bob, squash/stretch da salto e atterraggio, lean quando si cambia corsia e pulsazione del danno. La hitbox e la velocità del personaggio **non cambiano**.
+- `assets/hero-ink.png` deriva **esclusivamente** dalle 14 pose approvate in `../duo/assets/hero-atlas.png`: contorno esterno di 1 px e rimozione delle linee orizzontali di riferimento sotto le pose laterali, senza ridisegnare Dash. Il generatore riproducibile è `tools/build_hero_ink.py` (Pillow + NumPy).
+- `engine.mjs` supporta ora il parametro opzionale `lean` per i billboard, con rotazione applicata anche nel fallback Canvas. Le proporzioni di ogni posa rispettano il rapporto altezza/larghezza effettivo del ritaglio PNG.
+- `character-lab.html` permette di ispezionare e confrontare il protagonista, fermo, corsa, salto, attacco, danno, fronte/retro su desktop e smartphone senza caricare il livello.
+- Test: `node tests/character.mjs`, `python tests/character-lab-smoke.py`, oltre alla geometria, agli shader contract e allo smoke gameplay esistenti.
+
+**Limitazioni:** gli sprite side-on di corsa sono solo 2 e le pose N/S sono 4 per direzione; le deformazioni sono leggere, non generano nuove illustrazioni. Per passare da prototipo a animazione finale servono più fotogrammi originali coerenti e QA WebGL2 reale.

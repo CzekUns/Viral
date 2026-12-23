@@ -37,3 +37,7 @@ La prima implementazione verificabile è in `dash-dingo/hybrid/`, dove convivono
 ## Cartoon Ink Pass — 23 dicembre 2026
 
 La versione `dash-dingo/hybrid/` adotta **outline geometriche** su entrambi gli scenari 3D: lo shader WebGL2 usa coordinate baricentriche, edge-mask per sopprimere le diagonali di triangolazione e `fwidth` per un tratto a pixel consistente. Il fallback Canvas disegna gli stessi bordi selezionati. Le rovine mantengono ombre toon a 3 bande; gli sprite approvati sono invariati, con una nuova ombra di contatto aderente al piano 3D. Aggiunto un lieve feedback agli atterraggi e ai salti della camera. Evitare nuovi modelli low-poly cubettati e non sostituire i personaggi raster.
+
+## Sprite del protagonista — 23 dicembre 2026
+
+Gli asset del personaggio **devono essere ripresi dagli sprite approvati** di `duo/assets/hero-atlas.png`, senza rigenerazioni che alterano il design. La variante `hybrid/assets/hero-ink.png` elimina le linee orizzontali provvisorie nelle sei pose di fianco e aggiunge solo un contorno esterno. Il controller `hybrid/character.mjs` conserva rapporto dimensionale per ciascun frame. Per confronti e QA usare `hybrid/character-lab.html`, non fondali generici o modelli 3D improvvisati. Nuovi frame del personaggio devono essere giudicati separatamente prima dell'uso.

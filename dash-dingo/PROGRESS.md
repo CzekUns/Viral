@@ -143,3 +143,11 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Ombra radiale orizzontale sotto Dash con attenuazione durante i salti, sia WE sia NS; camera con feedback leggero agli atterraggi e dinamica del salto NS.
 - **Test eseguiti localmente:** `node hybrid/tests/geometry.mjs`, `node hybrid/tests/ink.mjs`, `python hybrid/tests/smoke.py` (Chromium desktop e smartphone: entrambi i percorsi), `python hybrid/tests/webgl-contract.py` (contesto WebGL simulato), tutti superati.
 - **Limite:** output visivo catturato dal fallback Canvas. Resta necessario compilare i nuovi shader su GPU WebGL2 fisica e collaudare la giocabilità completa dei due livelli prima dell'accettazione. Campagna definitiva sempre 0/40.
+
+## Passaggio dedicato al personaggio — 23 dicembre 2026
+
+- Nuovo `hybrid/character.mjs`: tempi di corsa frame-rate independent per WE e NS, 2 frame laterali e 4 frontali/retro riutilizzati dall'atlante **già approvato**; proporzioni reali di ogni ritaglio, breathing/bob, squash/stretch su salto e atterraggio, leggera inclinazione nei cambi corsia, sfumatura durante il danno. Nessuna modifica alle hitbox o al level design.
+- Nuovo `hybrid/assets/hero-ink.png` (14 pose), derivato da `duo/assets/hero-atlas.png`: pulizia delle righe di appoggio incorporati in sei frame laterali e lieve outline esterna, senza ridisegnare il volto/cappello/corpo. Ricetta ripetibile in `hybrid/tools/build_hero_ink.py`.
+- `hybrid/engine.mjs` supporta lean dei billboard in WebGL2 e nel fallback Canvas. `hybrid/character-lab.html` permette di provare separatamente tutte le pose, corsa, salto, attacco e direzioni anche sullo smartphone. Link nel menu Hybrid 3D.
+- QA locale: test Node (`character.mjs`, geometria, ink) e Chromium (`character-lab-smoke.py` desktop/mobile, `smoke.py` WE/NS) superati; chiamate WebGL verificate con contesto simulato. Il rendering WebGL2 su GPU fisica e il percorso completo sono ancora da verificare.
+- Restano da disegnare nuovi frame naturali per accelerazione, frenata e movimenti in curva, ma non è stata inventata una nuova versione del protagonista.

@@ -11,14 +11,15 @@ def html_bundle():
  html=(ROOT/'index.html').read_text()
  engine=(ROOT/'engine.mjs').read_text().replace('export ','')
  world=(ROOT/'world.mjs').read_text().replace("import {Mesh} from './engine.mjs';",'const {Mesh}=window.ENGINE;').replace('export ','')
- game=(ROOT/'game.mjs').read_text().replace("import {Renderer} from './engine.mjs';",'const {Renderer}=window.ENGINE;').replace("import {buildWE,buildNS,WE_SEGMENTS,WE_ENEMIES,WE_GEMS,NS_OBSTACLES,NS_GEMS} from './world.mjs';",'const {buildWE,buildNS,WE_SEGMENTS,WE_ENEMIES,WE_GEMS,NS_OBSTACLES,NS_GEMS}=window.WORLD;')
- for name in ['hero-atlas.png','props-atlas.png','boulder.png','colossus.png']:
+ character=(ROOT/'character.mjs').read_text().replace('export ','')
+ game=(ROOT/'game.mjs').read_text().replace("import {Renderer} from './engine.mjs';",'const {Renderer}=window.ENGINE;').replace("import {makeCharacterAnimator,animateCharacter} from './character.mjs';",'const {makeCharacterAnimator,animateCharacter}=window.CHARACTER;').replace("import {buildWE,buildNS,WE_SEGMENTS,WE_ENEMIES,WE_GEMS,NS_OBSTACLES,NS_GEMS} from './world.mjs';",'const {buildWE,buildNS,WE_SEGMENTS,WE_ENEMIES,WE_GEMS,NS_OBSTACLES,NS_GEMS}=window.WORLD;')
+ for name in ['hero-ink.png','props-atlas.png','boulder.png','colossus.png']:
   data=base64.b64encode(asset(name).read_bytes()).decode()
-  engine=engine.replace("../duo/assets/"+name,'data:image/png;base64,'+data)
+  engine=engine.replace(('./assets/' if name=='hero-ink.png' else '../duo/assets/')+name,'data:image/png;base64,'+data)
  for name in ['we-background.webp','ns-background.webp']:
   data=base64.b64encode(asset(name).read_bytes()).decode()
   html=html.replace("../duo/assets/"+name,'data:image/webp;base64,'+data)
- code="(function(){"+engine+"\n window.ENGINE={Renderer,Mesh};})();(function(){"+world+"\n window.WORLD={buildWE,buildNS,WE_SEGMENTS,WE_ENEMIES,WE_GEMS,NS_OBSTACLES,NS_GEMS};})();"+game
+ code="(function(){"+engine+"\n window.ENGINE={Renderer,Mesh};})();(function(){"+world+"\n window.WORLD={buildWE,buildNS,WE_SEGMENTS,WE_ENEMIES,WE_GEMS,NS_OBSTACLES,NS_GEMS};})();(function(){"+character+"\n window.CHARACTER={makeCharacterAnimator,animateCharacter};})();"+game
  html=html.replace('<script type="module" src="game.mjs"></script>', '<script>'+code+'</script>')
  return html
 async def main():
