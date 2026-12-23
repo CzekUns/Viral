@@ -24,9 +24,10 @@ function stepWE(dt){const p=state;p.time+=dt;p.hurt=Math.max(0,p.hurt-dt);p.atta
  if(tap.jump){p.jumpBuffer=.14;tap.jump=false}p.vx=(Number(keys.right)-Number(keys.left))*8.6;if(p.vx)p.face=Math.sign(p.vx);
  p.z=clamp(p.z+(Number(keys.down)-Number(keys.up))*2.2*dt,-1.25,1.25);
  if(p.jumpBuffer>0&&(p.onGround||p.coyote>0)){p.vy=10.4;p.onGround=false;p.coyote=0;p.jumpBuffer=0;}
- const foot=p.y;p.x=clamp(p.x+p.vx*dt,.5,106);p.vy=Math.max(-20,p.vy-24*dt);p.y+=p.vy*dt;const wasGround=p.onGround;p.onGround=false;
+ const foot=p.y;p.x=clamp(p.x+p.vx*dt,.5,106);p.vy=Math.max(-20,p.vy-24*dt);const fallVelocity=Math.max(0,-p.vy);p.y+=p.vy*dt;const wasGround=p.onGround;p.onGround=false;
  for(const a of hPlatforms){if(p.x>=a.a+.15&&p.x<=a.b-.15&&p.vy<=0&&foot>=a.y-.25&&p.y<=a.y){p.y=a.y;p.vy=0;p.onGround=true;break}}
  if(wasGround&&!p.onGround)p.coyote=.095;
+  if(!wasGround&&p.onGround&&fallVelocity>9)shake=Math.max(shake,Math.min(.13,fallVelocity*.012));
  if(p.y< -4.5){hurt();if(!paused)p.y=onPlatform(p.x)?.y??0}
  if(p.onGround&&p.x>51&&p.checkpoint<51)p.checkpoint=57;
  if(tap.attack){tap.attack=false;p.attackLeft=.30;for(const e of p.enemies){if(e.alive&&Math.abs(e.x-p.x)<2.7&&Math.abs(e.z??0-p.z)<2.0){e.alive=false}}}
@@ -45,8 +46,9 @@ function stepNS(dt){const s=state;s.time+=dt;s.hurt=Math.max(0,s.hurt-dt);s.jump
 }
 function sprite(asset,name,x,y,z,w,h,flip=false,opacity=1,fixed=false){renderer.addSprite(asset,name,x,y,z,w,h,flip,opacity,fixed)}
 function cameraUpdate(dt){if(!state)return;const p=state;
- const dest=p.mode==='we'?{eye:[p.x-1.8,6.8+p.y*.43,21.5+Math.abs(p.vx||0)*.20],target:[p.x+(p.face||1)*3.1,2.1+p.y*.75,0],fov:51+Math.abs(p.vx||0)*.12}:
- {eye:[p.lane*.7,5.4+Math.max(0,p.d-110)*.03,14-p.d],target:[p.lane*.28,1.85+Math.max(0,p.d-110)*.065,-23-p.d],fov:56+Math.min(9,p.d/22)};
+ const jumpTilt=p.mode==='ns'&&p.jump>.02?Math.sin((.65-p.jump)/.65*Math.PI)*.34:0;
+  const dest=p.mode==='we'?{eye:[p.x-1.8,6.8+p.y*.43,21.5+Math.abs(p.vx||0)*.20],target:[p.x+(p.face||1)*3.1,2.1+p.y*.75,0],fov:51+Math.abs(p.vx||0)*.12}:
+ {eye:[p.lane*.7,5.4+jumpTilt+Math.max(0,p.d-110)*.03,14-p.d],target:[p.lane*.28,1.85+Math.max(0,p.d-110)*.065,-23-p.d],fov:56+Math.min(9,p.d/22)};
  const a=1-Math.exp(-dt*3.8);for(let i=0;i<3;i++){camera.eye[i]+=(dest.eye[i]-camera.eye[i])*a;camera.target[i]+=(dest.target[i]-camera.target[i])*a}camera.fov+=(dest.fov-camera.fov)*a;
  shake*=Math.exp(-dt*10);const q=Math.sin(clock*65)*shake;
  renderer.setCamera([camera.eye[0]+q,camera.eye[1]+q*.3,camera.eye[2]],[...camera.target],camera.fov);
@@ -54,7 +56,8 @@ function cameraUpdate(dt){if(!state)return;const p=state;
 }
 function renderWE(){const p=state,world=worlds.we;for(const card of world.cards){if(Math.abs(card.x-p.x)>40)continue;if(card.gemi!==undefined&&p.gems.has(card.gemi))continue;sprite('props',card.name,card.x,card.y+(card.gemi!==undefined?.2*Math.sin(clock*3+card.gemi):0),card.z,card.w,card.h,false,1,card.name==='grass-long')}
  for(const e of p.enemies){if(!e.alive)continue;const y=onPlatform(e.x)?.y||0;sprite('props','critter',e.x,y,e.z||0.5,2.35,1.95,e.dir<0)}
- if(p.hurt<=0||Math.floor(clock*15)%2){const frame=p.attackLeft>0?'side-attack':!p.onGround?'side-jump':Math.abs(p.vx||0)>1?(Math.floor(clock*10)%2?'side-run-a':'side-run-b'):'side-idle';sprite('heroes',frame,p.x,p.y,p.z+.05,2.85,3.55,p.face<0)}
+ renderer.addShadow(p.x,onPlatform(p.x)?.y??0,p.z+.05,2.1,1.15,Math.max(.45,1-Math.max(0,p.y-(onPlatform(p.x)?.y??0))*.13));
+  if(p.hurt<=0||Math.floor(clock*15)%2){const frame=p.attackLeft>0?'side-attack':!p.onGround?'side-jump':Math.abs(p.vx||0)>1?(Math.floor(clock*10)%2?'side-run-a':'side-run-b'):'side-idle';sprite('heroes',frame,p.x,p.y,p.z+.05,2.85,3.55,p.face<0)}
 }
 function renderNS(){const p=state,world=worlds.ns;for(const card of world.cards){if(card.gemi!==undefined&&p.gems.has(card.gemi))continue;sprite('props',card.name,card.x,card.y+(.17*Math.sin(clock*3)),card.z,card.w,card.h,false,1,card.name==='grass-long')}
  // The colossus is an illustrated sprite on a physical 3D dais, growing by real perspective.
@@ -62,7 +65,8 @@ function renderNS(){const p=state,world=worlds.ns;for(const card of world.cards)
  for(const [i,o] of NS_OBSTACLES.entries()){if(Math.abs(o.d-p.d)>40)continue;sprite('props',i%3===0?'stone-pillar':'stone-carved',o.lane*2.5,0,-o.d,1.8,2.1)}
  for(let i=0;i<3;i++){let d=45+i*42;if(d<p.d-10)continue;sprite('props','critter',(i%2?1:-1)*2.5,0,-d,2.2,1.85,!!(i%2))}
  for(const r of p.rocks)sprite('boulder','full',r.lane*2.5,0,-r.d,2.35,2.35);
- if(p.hurt<=0||Math.floor(clock*15)%2){let name=p.dir==='south'?'south-':'north-';const frame=keys.up||keys.down?Math.floor(clock*10)%4:0;name+=frame;sprite('heroes',name,p.lane*2.5,.12+(p.jump>.02?Math.sin((.65-p.jump)/.65*Math.PI)*1.5:0),-p.d,2.7,3.35)}
+ renderer.addShadow(p.lane*2.5,0,-p.d,2.0,1.05,Math.max(.5,1-(p.jump>0?.36:0)));
+  if(p.hurt<=0||Math.floor(clock*15)%2){let name=p.dir==='south'?'south-':'north-';const frame=keys.up||keys.down?Math.floor(clock*10)%4:0;name+=frame;sprite('heroes',name,p.lane*2.5,.12+(p.jump>.02?Math.sin((.65-p.jump)/.65*Math.PI)*1.5:0),-p.d,2.7,3.35)}
 }
 function loop(ts){const dt=Math.min(.042,last?(ts-last)/1000:0);last=ts;clock+=dt;if(!paused){if(mode==='we')stepWE(dt);else stepNS(dt)}if(state){cameraUpdate(dt);if(mode==='we')renderWE();else renderNS();renderer.render(mode)}requestAnimationFrame(loop)}
 async function init(){try{renderer=new Renderer(canvas);document.querySelector('#status').textContent='Caricamento degli sprite...';await renderer.load();worlds={we:buildWE(),ns:buildNS()};for(const key of ['we','ns'])renderer.addStatic(key,worlds[key].mesh);ready=true;status.textContent=renderer.software?'Pronto · prospettiva 3D (compatibilità Canvas)':'Pronto · WebGL2 3D + sprite';document.querySelectorAll('#startWE,#startNS').forEach(x=>x.disabled=false);showMenu();requestAnimationFrame(loop);}catch(e){console.error(e);status.textContent='Impossibile avviare il 3D: '+e.message;msg.textContent='Il dispositivo o il browser non supporta questa versione. Puoi usare la demo 2D dal link qui sotto.';document.querySelector('#fallback').hidden=false;}}

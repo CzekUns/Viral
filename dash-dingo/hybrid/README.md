@@ -24,3 +24,11 @@ Aprire da GitHub Pages: `/dash-dingo/hybrid/`. Per lo sviluppo locale, servire l
 ## Stato e limiti
 
 Questa è una **vertical slice**, non una campagna conclusa. Geometria 3D con decorazioni illustrative, ma le texture 3D definitive, il rigging dei boss, l'audio, tutte le meccaniche e il level design della campagna 40 livelli devono essere ancora prodotti e collaudati. Il colosso è per ora uno sprite illustrato in una scena 3D, non un modello 3D. Il WebGL2 usa shader compilati in browser ma non è stato possibile catturarne l'output in questo ambiente di test, perché il Chromium disponibile non espone WebGL. I test di avvio e movimento sono stati eseguiti con il renderer di compatibilità. Non dichiarare superata la QA completa o verificato il deployment esterno prima di una prova reale.
+
+## Cartoon Ink Pass — 23 dicembre 2026
+
+- **Outline vere sulle mesh 3D WebGL2:** ogni vertice geometrico contiene coordinate baricentriche e flag delle facce visibili; il fragment shader usa `fwidth()` per tracciare linee scure di spessore stabile sullo schermo. Le diagonali artificiali che triangolano i quadrilateri non vengono disegnate. I poligoni superiori delle rocce evitano le linee radiali.
+- **Cel shading rafforzato:** tre bande d'illuminazione calibrate sullo stile cartoon; il renderer di compatibilità Canvas2D utilizza gli stessi bordi voluti anziché un wireframe completo.
+- **Contatto personaggio–terreno:** ombra morbida proiettata sul piano orizzontale sotto Dash, sia WE sia NS. Intensità ridotta durante i salti; non sostituisce nessuno sprite già approvato.
+- **Telecamera:** piccolo feedback visivo agli atterraggi pesanti nel livello WE e maggiore risposta al salto NS, mantenendo lo smorzamento già presente.
+- Test: `node tests/geometry.mjs`, `node tests/ink.mjs`, `python tests/smoke.py` su Chromium landscape/portrait (fallback Canvas) e `python tests/webgl-contract.py` (contesto WebGL simulato). **La compilazione degli shader e la qualità su GPU fisica restano da verificare su un browser WebGL2 reale.**

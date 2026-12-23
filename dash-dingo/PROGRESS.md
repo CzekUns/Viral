@@ -136,3 +136,10 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Eseguito `node --check` sui tre moduli e `tests/geometry.mjs`: **PASS**. Eseguito `tests/smoke.py` in Chromium headless, desktop landscape e mobile portrait: **PASS** per avvio, sprite e avanzamento WE/NS, nessun errore JS (backend Canvas2D).
 - Eseguito `tests/webgl-contract.py`: **PASS** su un contesto WebGL simulato, oltre 2700 draw calls e nessuna eccezione JS. **Non** equivale a test shader/GPU reali: il browser di test non espone WebGL2.
 - La campagna definitiva rimane **0/40 livelli accettati**. Da fare: playtest fino al traguardo, QA WebGL2 su hardware reale, asset ambientali definitivi, boss completo, altri mondi/audio e rifinitura cinematografica.
+
+## Cartoon Ink Pass — 23 dicembre 2026
+
+- Nuovo rendering 3D: i triangoli portano coordinate baricentriche e edge-mask; lo shader WebGL2 disegna contorni scuri delle facce visibili in pixel costanti, senza diagonali artificiali sulle superfici quad. Toon shading in tre bande, con equivalente Canvas2D per compatibilità.
+- Ombra radiale orizzontale sotto Dash con attenuazione durante i salti, sia WE sia NS; camera con feedback leggero agli atterraggi e dinamica del salto NS.
+- **Test eseguiti localmente:** `node hybrid/tests/geometry.mjs`, `node hybrid/tests/ink.mjs`, `python hybrid/tests/smoke.py` (Chromium desktop e smartphone: entrambi i percorsi), `python hybrid/tests/webgl-contract.py` (contesto WebGL simulato), tutti superati.
+- **Limite:** output visivo catturato dal fallback Canvas. Resta necessario compilare i nuovi shader su GPU WebGL2 fisica e collaudare la giocabilità completa dei due livelli prima dell'accettazione. Campagna definitiva sempre 0/40.
