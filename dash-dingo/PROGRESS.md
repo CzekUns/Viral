@@ -2,7 +2,7 @@
 
 Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo ogni gate superato; non confondere attività iniziata con esito verificato.
 
-**Ultimo aggiornamento:** 2026-12-28  
+**Ultimo aggiornamento:** 2026-12-29  
 **Progressione accettata:** 0/100 (roadmap pronta, P0 da completare; build hybrid ampliata ma non accettata)  
 **Campagna definitiva:** 0/40 livelli accettati · 0/10 boss accettati · 0/120 frammenti verificati  
 **Prototipo precedente:** v0.3, distinto dalla campagna definitiva. Link storico: https://czekuns.github.io/Viral/dash-dingo/index.html — deployment attuale non verificato in questa sessione.
@@ -158,3 +158,8 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - **Copyright:** nessun asset, nome, suono o personaggio di Crash Bandicoot è stato aggiunto. Il boss e le meccaniche usano solo grafica e codice originali del progetto.
 - **Verifiche:** `node --check hybrid/*.mjs`; `node hybrid/tests/geometry.mjs`, `boss.mjs`, `character.mjs`, `ink.mjs` PASS; suite storiche `test.mjs` 14/14, `combat.test.mjs`, `campaign-geometry.test.mjs` PASS. `hybrid/tests/smoke.py` eseguito in Chromium headless (landscape e portrait, fallback Canvas2D): WE, NS e boss si avviano, il personaggio si muove e salta, nessun errore JS; screenshot `boss-*.png`, `we-*.png`, `ns-*.png` ispezionati.
 - **Limiti:** test smoke eseguito con WebGL disabilitato; shader WebGL2 non provati su GPU fisica. Il boss non è stato giocato dall’inizio alla sconfitta in browser: la logica completa è coperta dal test unitario deterministico. La campagna definitiva resta **0/40 livelli accettati, 0/10 boss accettati, 0/120 frammenti**.
+
+## Nuova decisione direzione tecnica — 29 dicembre 2026 (TODO, non sviluppo completato)
+
+- Il committente giudica la build attuale troppo distante dall'obiettivo di un platform 3D d'avventura per via degli asset sprite 2D. Ha richiesto una vera migrazione a **3D low-poly cartoon** con mesh e animazioni tridimensionali anche per Dash, cel shading, outline scure e camera dinamica WE/NS. Specifiche e criteri in [TODO.md](TODO.md) (DD-3D-01…08), assegnazione operativa @simoneapps.
+- **Stato:** pianificato e messo in coda, **nessuna implementazione 3D nuova** né test accettati con questo aggiornamento. Conservare `hybrid/` come baseline; 0/40 livelli definitivi accettati.

@@ -4,6 +4,10 @@
 
 L’entrypoint `index.html` carica `campaign.mjs`, nuova build originale con otto percorsi giocabili impostati per Roma e Pompei. Sono layout preliminari: non sono gli otto livelli definitivi della roadmap né la campagna completa. La vecchia demo e i suoi asset rimangono nel repository come storico tecnico; la nuova build non li carica. Lo stato verificato è in `PROGRESS.md`.
 
+## PRIORITÀ ATTUALE — Migrazione a 3D low-poly cartoon (29 dicembre 2026)
+
+**Per @simoneapps:** consultare prima [TODO — migrazione 3D vera](TODO.md). I prototipi con sprite rimangono baseline: la direzione finale richiede personaggio e ambienti interamente 3D, low-poly curato, cel shading, outline e camera dinamica. Non aggiungere livelli prima di validare la nuova vertical slice WE/NS.
+
 ## Produzione v1.0
 
 - [Roadmap completa 0–100](ROADMAP.md): campagna originale da 40 livelli, 10 mondi e 10 boss, scorrimento H/V, asset, gameplay, QA e pubblicazione.

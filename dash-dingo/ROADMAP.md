@@ -4,6 +4,8 @@
 
 **Direzione:** spedizione a fumetti, ironia, natura selvaggia, rovine monumentali, acrobazie e trappole. Avventura originale con identità propria: nessun personaggio, costume, posa, layout, dialogo, musica o grafica copiati da film, videogiochi o cartoni esistenti. Dash è un nome di progetto; l'eroe definitivo sarà un dingo esploratore originale, distinguibile per silhouette, equipaggiamento e personalità. Le immagini ricostruttive del prototipo non sono la base della grafica di produzione: archiviarle fuori dal build distribuibile e sostituirle con asset originali. I riferimenti storici sono ispirazione ambientale; ogni luogo di gioco è fittizio.
 
+**REVISIONE TECNICA PRIORITARIA (29 dicembre 2026):** il committente ha sostituito la precedente proposta 2D/2.5D con **3D autentico low-poly toon + outline**, inclusi protagonista, nemici, oggetti e scenari. WE e NS conservano i due tipi di gameplay/camera, ora entrambi con geometrie 3D reali. Lo scope della campagna resta 40 livelli ma è **bloccato** fino al completamento della [TODO DD-3D](TODO.md) e alla QA del vertical slice. Le descrizioni 2D/sprite contenute più sotto sono **storiche** e non vincolano la tecnologia finale.
+
 **Stato iniziale:** README v0.3: prototipo di cortile 2.5D, controlli tastiera/touch, tre nemici e cristalli, vittoria/sconfitta; sei raster integrati, posa singola, alcune forme SVG provvisorie; 14 verifiche logiche dichiarate e partita simulata. Non assumere che la pubblicazione live o la qualità grafica siano già validate. Il valore 0% indica inizio della nuova produzione e non assenza di codice utilizzabile.
 
 ## 1. Visione e perimetro v1.0
