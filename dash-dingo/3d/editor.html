@@ -1,0 +1,323 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Dash Dingo — Mini Editor 3D</title>
+<style>html,body{margin:0;height:100%;background:#1a2a30;color:#e9f2f0;font-family:system-ui;font-size:12px}canvas{position:fixed;inset:0;width:100vw;height:100vh;touch-action:none}#panel{position:fixed;top:0;left:0;bottom:0;width:250px;overflow-y:auto;background:#122025ee;padding:10px;box-sizing:border-box;backdrop-filter:blur(2px)}#panel h1{font-size:14px;margin:0 0 8px}#panel h2{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#8fb3a8;margin:12px 0 4px}.row{display:flex;align-items:center;gap:6px;margin:3px 0}.row label{flex:0 0 74px;color:#b9d3ca}.row input[type=range]{flex:1;min-width:0}.row span{flex:0 0 34px;text-align:right;color:#8fb3a8}.btns{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}button,select{background:#2f5f4f;color:#fff;border:1px solid #fff3;border-radius:6px;padding:4px 7px;font-size:12px;cursor:pointer}button.on{background:#c97a3a}input[type=color]{width:30px;height:20px;border:0;background:none;padding:0}#info{position:fixed;top:6px;right:8px;background:#0009;padding:4px 8px;border-radius:6px;font-size:11px}</style></head>
+<body><canvas id="c"></canvas>
+<div id="panel">
+  <h1>Mini Editor Dash</h1>
+  <div class="btns"><button id="play">Pausa</button><label style="display:flex;align-items:center;gap:4px"><input id="cap" type="checkbox"> capsula</label></div>
+  <div class="row" style="margin-top:6px"><label>clip</label><select id="clip"></select></div>
+  <div class="row"><label>tempo</label><input id="time" type="range" min="0" max="1" step="0.001" value="0"><span id="timev">0.00</span></div>
+  <h2>Ossa / posa</h2>
+  <div id="pose"></div>
+  <div class="btns"><button id="resetPose">Reset posa</button><button id="resetPal">Reset colori</button></div>
+  <h2>Forma parte</h2>
+  <div class="row"><label>osso</label><select id="partBone"></select></div>
+  <div id="shape"></div>
+  <div class="btns"><button id="resetShape">Reset forma</button></div>
+  <h2>Vertici</h2>
+  <div class="btns"><button id="vMode">Modifica vertici</button><button id="resetV">Reset vertici</button></div>
+  <div id="vinfo" style="margin-top:4px;color:#8fb3a8">Attiva e trascina un vertice.</div>
+  <h2>Colori</h2>
+  <div id="pal"></div>
+  <div class="btns"><button id="save">Salva JSON</button><label class="btns" style="margin:0"><button id="loadBtn">Carica JSON</button><input id="load" type="file" accept=".json" hidden></label></div>
+  <div id="status" style="margin-top:6px;color:#8fb3a8"></div>
+</div>
+<div id="info">trascina = 360° · rotella = zoom</div>
+<div id="vmark" style="position:fixed;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #ffe14d;border-radius:50%;pointer-events:none;display:none"></div>
+<script type="module">
+import {Renderer, Mesh} from '../hybrid/engine.mjs';
+import {buildDash, dashPose, DASH_CLIPS, CLIP_INFO, DASH_PALETTE, setDashPalette, setDashPartEdits, setDashVertexEdits} from './dash-model.mjs';
+import {BONES, skinMatrices} from './rig.mjs';
+
+const BASE_PALETTE = {...DASH_PALETTE};
+// Pose parameters editable per bone, mapped to the keys used by dashPose().
+const PARAMS = [
+  ['hips', 'lean', -0.8, 0.8, 0.01], ['hips', 'twist', -0.8, 0.8, 0.01], ['hips', 'bob', -0.3, 0.4, 0.005],
+  ['head', 'headTilt', -0.7, 0.7, 0.01],
+  ['armL', 'armL', -3.2, 3.2, 0.01], ['armR', 'armR', -3.2, 3.2, 0.01],
+  ['legL', 'legL', -1.5, 1.5, 0.01], ['legR', 'legR', -1.5, 1.5, 0.01],
+  ['tail1', 'tailUp', -1.2, 1.4, 0.01], ['tail1', 'tailSway', -1, 1, 0.01],
+  ['earL', 'earL', -0.8, 0.8, 0.01], ['earR', 'earR', -0.8, 0.8, 0.01]
+];
+
+const canvas = document.querySelector('#c');
+const r = new Renderer(canvas);
+let clip = 'idle', playing = true, time = 0, last = performance.now();
+let azimuth = 0.7, elevation = 0.36, dist = 4.6, dragging = false, lastX = 0, lastY = 0;
+const overrides = {}, parts = {}, vertexEdits = {};
+let vertexMode = false, selectedV = -1, dragVertex = false, lastGeo = null, lastPose = null;
+
+// UI elements.
+const poseEl = document.querySelector('#pose'), palEl = document.querySelector('#pal');
+const clipSel = document.querySelector('#clip'), timeEl = document.querySelector('#time'), timeV = document.querySelector('#timev');
+const statusEl = document.querySelector('#status');
+for (const name of DASH_CLIPS) { const o = document.createElement('option'); o.value = name; o.textContent = name; clipSel.appendChild(o); }
+clipSel.onchange = () => { clip = clipSel.value; time = 0; overridesClear(true); };
+const sliders = {};
+for (const [bone, key, min, max, step] of PARAMS) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<label>${bone}.${key}</label><input type="range" min="${min}" max="${max}" step="${step}" value="0"><span>0</span>`;
+  const input = row.querySelector('input'), out = row.querySelector('span');
+  input.oninput = () => { overrides[key] = Number(input.value); playing = false; playBtn.textContent = 'Play'; out.textContent = Number(input.value).toFixed(2); };
+  sliders[key] = {input, out};
+  poseEl.appendChild(row);
+}
+// Per-part shape sliders: scale and offset around the selected bone pivot.
+const partBoneSel = document.querySelector('#partBone'), shapeEl = document.querySelector('#shape');
+const SHAPE = [['sx', 0.4, 2, 0.01, 1], ['sy', 0.4, 2, 0.01, 1], ['sz', 0.4, 2, 0.01, 1],
+  ['ox', -0.6, 0.6, 0.01, 0], ['oy', -0.6, 0.6, 0.01, 0], ['oz', -0.6, 0.6, 0.01, 0]];
+for (const b of BONES) if (b.name !== 'root') { const o = document.createElement('option'); o.value = o.textContent = b.name; partBoneSel.appendChild(o); }
+partBoneSel.value = 'head';
+const shapeSliders = {};
+for (const [key, min, max, step, def] of SHAPE) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<label>${key}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${def}"><span>${def.toFixed(2)}</span>`;
+  const input = row.querySelector('input'), out = row.querySelector('span');
+  input.oninput = () => {
+    const bone = partBoneSel.value;
+    (parts[bone] ||= {})[key] = Number(input.value);
+    setDashPartEdits(parts);
+    out.textContent = Number(input.value).toFixed(2);
+    statusEl.textContent = 'Forma aggiornata';
+  };
+  shapeSliders[key] = {input, out};
+  shapeEl.appendChild(row);
+}
+function syncShapeSliders() {
+  const p = parts[partBoneSel.value] || {};
+  for (const [key, , , , def] of SHAPE) {
+    const s = shapeSliders[key];
+    s.input.value = p[key] ?? def;
+    s.out.textContent = Number(p[key] ?? def).toFixed(2);
+  }
+}
+partBoneSel.onchange = syncShapeSliders;
+document.querySelector('#resetShape').onclick = () => {
+  for (const k of Object.keys(parts)) delete parts[k];
+  setDashPartEdits({}); syncShapeSliders(); statusEl.textContent = 'Forma resettata';
+};
+
+// Vertex mode: click a vertex and drag it in the view plane.
+const vBtn = document.querySelector('#vMode'), vinfo = document.querySelector('#vinfo'), vmark = document.querySelector('#vmark');
+vBtn.onclick = () => {
+  vertexMode = !vertexMode; vBtn.classList.toggle('on', vertexMode);
+  vinfo.textContent = vertexMode ? 'Clicca e trascina un vertice.' : 'Attiva e trascina un vertice.';
+  if (!vertexMode) { dragVertex = false; selectedV = -1; vmark.style.display = 'none'; }
+};
+document.querySelector('#resetV').onclick = () => {
+  for (const k of Object.keys(vertexEdits)) delete vertexEdits[k];
+  setDashVertexEdits({}); selectedV = -1; vmark.style.display = 'none';
+  vinfo.textContent = 'Vertici resettati';
+};
+
+for (const key of Object.keys(BASE_PALETTE)) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<label>${key}</label><input type="color" value="${BASE_PALETTE[key]}">`;
+  row.querySelector('input').oninput = e => { setDashPalette({[key]: e.target.value}); refreshBind(); };
+  palEl.appendChild(row);
+}
+function overridesClear(keepPalette) { for (const k of Object.keys(overrides)) delete overrides[k]; if (!keepPalette) setDashPalette(BASE_PALETTE); }
+document.querySelector('#resetPose').onclick = () => { overridesClear(true); };
+document.querySelector('#resetPal').onclick = () => {
+  setDashPalette(BASE_PALETTE);
+  document.querySelectorAll('#pal input').forEach(i => { i.value = BASE_PALETTE[i.closest('.row').querySelector('label').textContent]; });
+  refreshBind();
+};
+const playBtn = document.querySelector('#play');
+playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? 'Pausa' : 'Play'; };
+timeEl.oninput = () => { time = Number(timeEl.value) * CLIP_INFO[clip].duration; playing = false; playBtn.textContent = 'Play'; };
+document.querySelector('#save').onclick = () => {
+  const data = {version: 3, clip, time, pose: overrides, parts, vertices: vertexEdits, palette: {...DASH_PALETTE}};
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+  a.download = 'dash-edits.json'; a.click(); URL.revokeObjectURL(a.href);
+  statusEl.textContent = 'Salvato dash-edits.json';
+};
+document.querySelector('#loadBtn').onclick = () => document.querySelector('#load').click();
+document.querySelector('#load').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    overridesClear(true);
+    if (data.clip && CLIP_INFO[data.clip]) { clip = data.clip; clipSel.value = clip; }
+    time = Number(data.time) || 0;
+    if (data.pose) for (const [bone, key, min, max] of PARAMS) if (key in data.pose) overrides[key] = Math.max(min, Math.min(max, Number(data.pose[key]) || 0));
+    if (data.palette) { setDashPalette(data.palette); document.querySelectorAll('#pal input').forEach(i => { const k = i.closest('.row').querySelector('label').textContent; if (k in data.palette) i.value = data.palette[k]; }); refreshBind(); }
+    if (data.parts && typeof data.parts === 'object') {
+      for (const [bone, e] of Object.entries(data.parts)) {
+        if (!(bone in parts) && !BONES.some(b => b.name === bone)) continue;
+        parts[bone] = {};
+        for (const [key, , , , def] of SHAPE) {
+          const v = Number(e && e[key]);
+          parts[bone][key] = Number.isFinite(v) ? v : def;
+        }
+      }
+      setDashPartEdits(parts); syncShapeSliders();
+    }
+    for (const k of Object.keys(vertexEdits)) delete vertexEdits[k];
+    if (data.vertices && typeof data.vertices === 'object') {
+      for (const [k, d] of Object.entries(data.vertices)) {
+        if (Array.isArray(d) && d.length >= 3) vertexEdits[k] = [Number(d[0]) || 0, Number(d[1]) || 0, Number(d[2]) || 0];
+      }
+      setDashVertexEdits(vertexEdits);
+    } else setDashVertexEdits({});
+    selectedV = -1; vmark.style.display = 'none';
+    statusEl.textContent = 'Caricato ' + file.name;
+  } catch (err) { statusEl.textContent = 'JSON non valido'; }
+};
+
+// Scene helpers (same look as viewer.html).
+function capsuleMesh() {
+  const m = new Mesh(), R = 0.48, y0 = 0.48, y1 = 2.0, t = 0.012, col = '#5fe0b4', N = 8, K = 4;
+  const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  function segment(a, b) {
+    const u = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+    const ref = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    for (const w of [norm(cross(u, ref)), norm(cross(u, cross(u, ref)))]) {
+      const p = (pt, s) => [pt[0] + w[0] * t * s, pt[1] + w[1] * t * s, pt[2] + w[2] * t * s];
+      m.quad(p(a, 1), p(b, 1), p(b, -1), p(a, -1), col);
+    }
+  }
+  const pt = (y, r, a) => [r * Math.cos(a), y, r * Math.sin(a)];
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    segment(pt(y0, R, a), pt(y1, R, a));
+    let prev = [0, 0, 0];
+    for (let k = 1; k <= K; k++) { const th = k / K * Math.PI / 2; const p = pt(y0 - R * Math.cos(th), R * Math.sin(th), a); segment(prev, p); prev = p; }
+    prev = [0, y1 + R, 0];
+    for (let k = 1; k <= K; k++) { const th = k / K * Math.PI / 2; const p = pt(y1 + R * Math.sin(th), R * Math.cos(th), a); segment(prev, p); prev = p; }
+  }
+  for (const y of [y0, (y0 + y1) / 2, y1]) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2; segment(pt(y, R, a), pt(y, R, b)); }
+  return m;
+}
+function groundMesh() {
+  const m = new Mesh(), R = 3.8, N = 24, y = -0.01, col = '#2c4047';
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2; m.tri([0, y, 0], [R * Math.cos(b), y, R * Math.sin(b)], [R * Math.cos(a), y, R * Math.sin(a)], col, [0, 0, 0]); }
+  return m;
+}
+function shadowMesh() {
+  const m = new Mesh(), y = 0.006, N = 20, p = (r, t) => [r * 0.98 * Math.cos(t), y, r * 0.52 * Math.sin(t)];
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2;
+    m.quad(p(0.0001, a), p(0.0001, b), p(0.58, b), p(0.58, a), '#16242a');
+    m.quad(p(0.58, a), p(0.58, b), p(1, b), p(1, a), '#1d2d33');
+  }
+  return m;
+}
+const CAPSULE = capsuleMesh(), GROUND = groundMesh(), SHADOW = shadowMesh();
+const FOV = 42;
+function camera() {
+  const cy = Math.cos(elevation);
+  const cam = [dist * cy * Math.sin(azimuth), 1.2 + dist * Math.sin(elevation), dist * cy * Math.cos(azimuth)];
+  const target = [0, 1.2, 0];
+  const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const fwd = norm([target[0] - cam[0], target[1] - cam[1], target[2] - cam[2]]);
+  const right = norm(cross(fwd, [0, 1, 0]));
+  const up = cross(right, fwd);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  return {cam, fwd, right, up, f: (H / 2) / Math.tan(FOV * Math.PI / 360), W, H};
+}
+function projectVertex(geo, i) {
+  const c = camera();
+  const dx = geo.v[i * 9] - c.cam[0], dy = geo.v[i * 9 + 1] - c.cam[1], dz = geo.v[i * 9 + 2] - c.cam[2];
+  const z = dx * c.fwd[0] + dy * c.fwd[1] + dz * c.fwd[2];
+  if (z <= 0.01) return null;
+  const x = dx * c.right[0] + dy * c.right[1] + dz * c.right[2];
+  const y = dx * c.up[0] + dy * c.up[1] + dz * c.up[2];
+  return {x: c.W / 2 + x / z * c.f, y: c.H / 2 - y / z * c.f, z};
+}
+function pickVertex(px, py) {
+  if (!lastGeo) return -1;
+  let best = -1, bd = 18 * 18;
+  const n = lastGeo.v.length / 9;
+  for (let i = 0; i < n; i++) {
+    const p = projectVertex(lastGeo, i); if (!p) continue;
+    const d = (p.x - px) ** 2 + (p.y - py) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+window.__dashEditor = {projectVertex: i => lastGeo ? projectVertex(lastGeo, i) : null, get selected() { return selectedV; }, get edits() { return vertexEdits; }};
+function merge(a, b) {
+  const out = new Mesh(); out.v = new Float32Array(a.v.length + b.v.length);
+  out.v.set(a.v, 0); out.v.set(b.v, a.v.length); out.edges = a.edges.concat(b.edges);
+  return out;
+}
+let BIND_REFRESH = false;
+function refreshBind() { BIND_REFRESH = true; statusEl.textContent = 'Colori aggiornati'; }
+
+canvas.addEventListener('pointerdown', e => {
+  if (vertexMode) {
+    const i = pickVertex(e.clientX, e.clientY);
+    if (i >= 0) {
+      selectedV = i; dragVertex = true; lastX = e.clientX; lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+      vinfo.textContent = 'Vertice ' + i + ' selezionato'; return;
+    }
+  }
+  dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (dragVertex) {
+    const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+    if (selectedV >= 0 && lastGeo && lastPose) {
+      const c = camera();
+      const scale = 2 * dist * Math.tan(FOV * Math.PI / 360) / c.H;
+      const wx = (c.right[0] * dx - c.up[0] * dy) * scale;
+      const wy = (c.right[1] * dx - c.up[1] * dy) * scale;
+      const wz = (c.right[2] * dx - c.up[2] * dy) * scale;
+      const m = skinMatrices(lastPose)[lastGeo.skin.joints[selectedV * 4]];
+      const bx = m[0] * wx + m[1] * wy + m[2] * wz;
+      const by = m[4] * wx + m[5] * wy + m[6] * wz;
+      const bz = m[8] * wx + m[9] * wy + m[10] * wz;
+      const d = vertexEdits[selectedV] || [0, 0, 0];
+      vertexEdits[selectedV] = [d[0] + bx, d[1] + by, d[2] + bz];
+      setDashVertexEdits(vertexEdits);
+    }
+    return;
+  }
+  if (!dragging) return;
+  azimuth -= (e.clientX - lastX) * 0.008;
+  elevation = Math.max(-0.25, Math.min(1.25, elevation + (e.clientY - lastY) * 0.006));
+  lastX = e.clientX; lastY = e.clientY;
+});
+canvas.addEventListener('pointerup', () => { dragging = false; dragVertex = false; });
+canvas.addEventListener('pointercancel', () => { dragging = false; dragVertex = false; });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  dist = Math.max(2.2, Math.min(9, dist * (1 + Math.sign(e.deltaY) * 0.1)));
+}, {passive: false});
+
+const loop = ts => {
+  const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+  const dur = CLIP_INFO[clip].duration;
+  if (playing) time = (time + dt) % dur;
+  if (playing && !dragging) azimuth += dt * 0.35;
+  const base = dashPose(clip, Math.min(time, dur));
+  const pose = {...base, ...overrides};
+  // Show effective pose values on sliders.
+  for (const [bone, key] of PARAMS) {
+    const s = sliders[key];
+    if (document.activeElement !== s.input) s.input.value = pose[key] ?? 0;
+    s.out.textContent = Number(pose[key] ?? 0).toFixed(2);
+  }
+  if (document.activeElement !== timeEl) timeEl.value = (time / dur).toFixed(3);
+  timeV.textContent = time.toFixed(2);
+  const dash = buildDash(pose);
+  lastGeo = dash; lastPose = pose;
+  let geo = merge(merge(merge(GROUND, SHADOW), dash), document.querySelector('#cap').checked ? CAPSULE : new Mesh());
+  r.setDynamic('dash', geo);
+  const cam = camera().cam;
+  r.setCamera(cam, [0, 1.2, 0], FOV);
+  if (vertexMode && selectedV >= 0) {
+    const p = projectVertex(dash, selectedV);
+    if (p) { vmark.style.display = 'block'; vmark.style.left = p.x + 'px'; vmark.style.top = p.y + 'px'; }
+    else vmark.style.display = 'none';
+  }
+  r.render('dash');
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+</script></body></html>

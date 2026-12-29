@@ -1,0 +1,124 @@
+{
+  "version": 2,
+  "generated": "2026-12-29T19:44:03.873Z",
+  "assets": [
+    {
+      "name": "Dash",
+      "file": "dash.glb",
+      "format": "glTF 2.0 binary",
+      "bytes": 153872,
+      "vertices": 1323,
+      "triangles": 441,
+      "source": "procedurale originale da 3d/dash-model.mjs + 3d/rig.mjs",
+      "license": "asset originale del progetto Dash Dingo",
+      "pivot": "piedi, asse Y verso l'alto",
+      "units": "metri",
+      "rig": {
+        "skeleton": "DashRig",
+        "bones": [
+          "root",
+          "hips",
+          "chest",
+          "head",
+          "earL",
+          "earR",
+          "armL",
+          "armR",
+          "legL",
+          "legR",
+          "tail1",
+          "tail2"
+        ],
+        "skinning": "CPU e glTF (JOINTS_0/WEIGHTS_0, 1 osso per vertice)"
+      },
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 2.856,
+          "loop": true,
+          "keyframes": 44,
+          "channels": 9
+        },
+        {
+          "name": "walk",
+          "duration": 1.257,
+          "loop": true,
+          "keyframes": 20,
+          "channels": 11
+        },
+        {
+          "name": "run",
+          "duration": 0.698,
+          "loop": true,
+          "keyframes": 12,
+          "channels": 11
+        },
+        {
+          "name": "accel",
+          "duration": 0.55,
+          "loop": false,
+          "keyframes": 10,
+          "channels": 11
+        },
+        {
+          "name": "brake",
+          "duration": 0.5,
+          "loop": false,
+          "keyframes": 9,
+          "channels": 9
+        },
+        {
+          "name": "jump_takeoff",
+          "duration": 0.32,
+          "loop": false,
+          "keyframes": 6,
+          "channels": 11
+        },
+        {
+          "name": "jump_loop",
+          "duration": 0.6,
+          "loop": true,
+          "keyframes": 10,
+          "channels": 11
+        },
+        {
+          "name": "jump_land",
+          "duration": 0.3,
+          "loop": false,
+          "keyframes": 6,
+          "channels": 11
+        },
+        {
+          "name": "attack",
+          "duration": 0.5,
+          "loop": false,
+          "keyframes": 9,
+          "channels": 11
+        },
+        {
+          "name": "hurt",
+          "duration": 0.45,
+          "loop": false,
+          "keyframes": 8,
+          "channels": 11
+        },
+        {
+          "name": "fall",
+          "duration": 0.6,
+          "loop": true,
+          "keyframes": 10,
+          "channels": 11
+        },
+        {
+          "name": "victory",
+          "duration": 0.898,
+          "loop": true,
+          "keyframes": 15,
+          "channels": 11
+        }
+      ],
+      "status": "mesh riggato con skinning e 12 clip glTF esportate",
+      "edits": null
+    }
+  ]
+}

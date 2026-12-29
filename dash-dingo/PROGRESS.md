@@ -159,7 +159,61 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - **Verifiche:** `node --check hybrid/*.mjs`; `node hybrid/tests/geometry.mjs`, `boss.mjs`, `character.mjs`, `ink.mjs` PASS; suite storiche `test.mjs` 14/14, `combat.test.mjs`, `campaign-geometry.test.mjs` PASS. `hybrid/tests/smoke.py` eseguito in Chromium headless (landscape e portrait, fallback Canvas2D): WE, NS e boss si avviano, il personaggio si muove e salta, nessun errore JS; screenshot `boss-*.png`, `we-*.png`, `ns-*.png` ispezionati.
 - **Limiti:** test smoke eseguito con WebGL disabilitato; shader WebGL2 non provati su GPU fisica. Il boss non è stato giocato dall’inizio alla sconfitta in browser: la logica completa è coperta dal test unitario deterministico. La campagna definitiva resta **0/40 livelli accettati, 0/10 boss accettati, 0/120 frammenti**.
 
+## Modello 3D Dash — 29 dicembre 2026 (DD-3D-03 parziale)
+
+- Creato `dash-dingo/3d/dash-model.mjs`: modello low-poly procedurale originale di Dash (1323 vertici, 441 triangoli) con torso/arti arrotondati, orecchie asimmetriche, cappello, zaino e coda. 7 clip procedurali: idle, walk, run, jump, attack, hurt, victory.
+- Creati `3d/viewer.html` (selettore clip, renderer WebGL2/Canvas riusato da `hybrid/engine.mjs`), `3d/tools/export_dash_glb.mjs`, `3d/assets/dash.glb` (glTF 2.0 statico, 48.580 byte) e `3d/assets/manifest.json`.
+- `hybrid/engine.mjs`: aggiunto `setDynamic` e riuso del buffer per aggiornare mesh animate; nessuna modifica al comportamento esistente.
+- **Verifiche:** `node 3d/tests/model.mjs` PASS (topologia, valori finiti, 7 clip); `node 3d/tools/export_dash_glb.mjs` OK; `node --check hybrid/engine.mjs`, `hybrid/tests/ink.mjs`, `hybrid/tests/geometry.mjs` PASS. Viewer testato in Chromium headless con WebGL disabilitato: nessun errore JS, nessuna risorsa 404, screenshot ispezionato.
+- **Limiti:** il modello è ancora stilizzato; il GLB contiene solo la posa base statica. Mancano rig scheletrico, skinning e clip esportate in glTF. WebGL2 su GPU fisica non testato. Campagna definitiva sempre **0/40**.
+
+## Architettura 3D — 29 dicembre 2026 (DD-3D-02)
+
+- Nuovo documento [3D_ARCHITECTURE.md](3D_ARCHITECTURE.md): decisione renderer WebGL2 nativo senza CDN, formato GLB/glTF 2.0, convenzioni unità/metri, pivot al piede, materiali toon + outline, fallback, manifest licenze.
+- Creata cartella `dash-dingo/3d/` come destinazione della nuova build; baseline `hybrid/` conservata.
+- DD-3D-01 e DD-3D-02 completati. Prossimo: DD-3D-03 (modello 3D originale di Dash con rig e clip minime).
+- Campagna definitiva sempre **0/40**.
+
+## Audit baseline 3D — 29 dicembre 2026 (DD-3D-01)
+
+- Nuovo documento [AUDIT_3D.md](AUDIT_3D.md): inventario file `hybrid/`, codice storico, dipendenze (nessuna CDN), controller WE/NS/boss, test, problemi visivi noti, prestazioni e piano di riuso.
+- **Verifiche eseguite:** `node --check hybrid/*.mjs`; `geometry.mjs`, `boss.mjs`, `character.mjs`, `ink.mjs`, `test.mjs` 14/14, `combat.test.mjs`, `campaign-geometry.test.mjs` tutti PASS. `hybrid/tests/smoke.py` PASS in Chromium headless landscape e portrait con backend software (WE, NS, boss avviati; nessun errore JS). Il test WebGL2 su GPU fisica e gli FPS su telefono non sono stati misurati.
+- **Stato migrazione:** DD-3D-01 completato; DD-3D-02 (architettura e pipeline GLB) è il prossimo passo. Nessun modello 3D nuovo dichiarato. Campagna definitiva sempre **0/40**.
+
+## Vertical slice WE/NS/Boss 3D — 29 dicembre 2026 (DD-3D-04/05/06)
+
+- Aggiunto `3d/boss.html` + `3d/boss.mjs`: arena 3D da `buildBoss`, colosso 3D con telegraph e 3 fasi (riuso `hybrid/boss.mjs`), rocce, vulnerabilità, attacco, HUD+FPS, touch overlay.
+- Touch overlay base aggiunto a WE, NS e boss.
+- Verifiche: `node --check` PASS; Playwright headless PASS per WE/NS/boss, nessun errore JS; screenshot `/tmp/boss_3d.png`.
+- Limiti: WebGL2 su GPU fisica e Android non testati; campagna definitiva 0/40.
+
+## Vertical slice WE/NS 3D — 29 dicembre 2026 (DD-3D-04/05)
+
+- Nuovi `3d/we.html` + `3d/we.mjs` e `3d/ns.html` + `3d/ns.mjs`: ambienti 3D reali da `buildWE`/`buildNS`, personaggio 3D di Dash animato, nemici/casse/gemme/totem/checkpoint/traguardo/colosso come mesh low-poly originali (`3d/actors.mjs`), fisica collisione, camera dinamica, HUD con FPS.
+- `hybrid/engine.mjs`: già esteso con mesh dinamici multipli (`setDynamicMesh`/`removeDynamicMesh`).
+- Verifiche: `node --check` su tutti i moduli 3D PASS; Playwright headless (WebGL disabilitato) PASS per WE e NS, nessun errore JS, personaggio si muove (WE x 2.4→13.1, NS d 0→7.8), screenshot `/tmp/we_3d.png`, `/tmp/ns_3d.png`.
+- Limiti: WebGL2 su GPU fisica e FPS su telefono non testati; campagna definitiva 0/40.
+
 ## Nuova decisione direzione tecnica — 29 dicembre 2026 (TODO, non sviluppo completato)
 
 - Il committente giudica la build attuale troppo distante dall'obiettivo di un platform 3D d'avventura per via degli asset sprite 2D. Ha richiesto una vera migrazione a **3D low-poly cartoon** con mesh e animazioni tridimensionali anche per Dash, cel shading, outline scure e camera dinamica WE/NS. Specifiche e criteri in [TODO.md](TODO.md) (DD-3D-01…08), assegnazione operativa @simoneapps.
 - **Stato:** pianificato e messo in coda, **nessuna implementazione 3D nuova** né test accettati con questo aggiornamento. Conservare `hybrid/` come baseline; 0/40 livelli definitivi accettati.
+
+## Modello 3D Dash con rig, skinning e clip glTF — 29 dicembre 2026 (DD-3D-03)
+
+- Nuovo `dash-dingo/3d/rig.mjs`: scheletro di 12 ossa (root, hips, chest, head, earL, earR, armL, armR, legL, legR, tail1, tail2), pesi per vertice e skinning CPU; `dash-dingo/3d/dash-model.mjs` costruisce ora la mesh in posa di bind e la deforma con il rig.
+- Clip portate a 12: idle, walk, run, accel, brake, jump_takeoff, jump_loop, jump_land, attack, hurt, fall, victory (alias `jump` = `jump_loop`). Le zampe/coda/spalle sono state riavvicinate al corpo (coda ora inclinata e agganciata al dorso).
+- `3d/assets/dash.glb` rigenerato (153.872 byte): skin con 12 giunti, JOINTS_0/WEIGHTS_0, inverseBindMatrices e 12 animazioni glTF; `3d/assets/manifest.json` aggiornato (ossa, clip con durata/loop/keyframe).
+- `3d/viewer.html` aggiornato: orbita a 360° con trascinamento, pulsanti per tutte le clip, capsula di collisione attivabile e ombra di contatto toon; aggiunto piano d'appoggio per rendere visibile l'ombra nel fallback Canvas.
+- `hybrid/engine.mjs`: l'ombra procedurale è stata estratta in `loadShadow()`, chiamata da `load()`; nessun cambio di comportamento per la build hybrid.
+- **Verifiche:** `node 3d/tests/model.mjs` PASS (1323 vertici, 441 triangoli, 12 ossa, 12 clip); `node 3d/tests/glb.mjs` PASS (153.872 byte, 12 giunti, 12 animazioni); `node --check` su tutti i moduli `hybrid/*.mjs` e `3d/*.mjs`; suite baseline PASS (`geometry`, `boss`, `character`, `ink`, `test.mjs`, `combat.test.mjs`, `campaign-geometry.test.mjs`). Viewer in Chromium headless con WebGL disabilitato: nessun errore JS, nessun 404, screenshot di `run` con capsula e di `jump_takeoff` ispezionati.
+- **Limiti:** il modello resta stilizzato e da rifinire come arte; il motore non riproduce ancora il GLB (il viewer usa lo stesso rig via skinning CPU); WebGL2 su GPU fisica e FPS non testati. Campagna definitiva sempre **0/40**.
+- Prossimo passo: DD-3D-04 (vertical slice WE in 3D reale).
+
+## Vertical slice WE 3D — 29 dicembre 2026 (DD-3D-04 in corso)
+
+- Nuovo `dash-dingo/3d/we.html` + `3d/we.mjs`: primo incremento del vertical slice WE con modello 3D di Dash animato (idle/walk/run/jump_takeoff/jump_loop/attack/hurt), controlli tastiera (A/D, W/S, Spazio, X), fisica base con gravità e collisione sulle piattaforme di `WE_SEGMENTS`, camera laterale obliqua con look-ahead e smoothing, ombra di contatto.
+- Esteso `hybrid/engine.mjs`: supporto a mesh dinamici multipli (`setDynamicMesh`/`removeDynamicMesh`) renderizzati con lo stesso shader toon+outline, in WebGL2 e nel fallback Canvas2D.
+- Riuso di `buildWE` (mesh 3D + sprite cards) da `hybrid/world.mjs`; asset `hero-ink.png` copiato in `3d/assets/`.
+- **Verifiche:** `node --check` su engine.mjs e we.mjs PASS; test Chromium headless (WebGL disabilitato) PASS: nessun errore JS, nessun 404 (solo favicon), screenshot `/tmp/we_slice.png` ispezionato, personaggio renderizzato (11907 vertici).
+- **Limiti:** DD-3D-04 non dichiarato completo; mancano gemme/collezionabili interattivi, nemici con hitbox, checkpoint, traguardo, HUD completo, asset ambientali definitivi, misure FPS. WebGL2 su GPU fisica non testato.

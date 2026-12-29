@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dash Dingo — WE 3D slice</title>
+<style>
+  html,body{margin:0;height:100%;background:#1a1f1c;color:#e8e2d6;font-family:sans-serif}
+  #view{width:100vw;height:100vh;display:block}
+  #hud{position:fixed;top:8px;left:8px;padding:6px 10px;background:rgba(0,0,0,.55);border-radius:6px;font-size:14px}
+  #status{position:fixed;bottom:8px;left:8px;font-size:12px;opacity:.8}
+  #help{position:fixed;bottom:8px;right:8px;font-size:12px;opacity:.8}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">Caricamento…</div>
+<div id="status"></div>
+<div id="help">A/D o frecce: muovi · Spazio: salto · X: attacco · W/S: profondità</div>
+<script type="module" src="./we.mjs"></script>
+</body>
+</html>

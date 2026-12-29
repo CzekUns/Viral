@@ -71,9 +71,9 @@ export class Mesh {
  this.quad(f0,f1,f2,f3,color);this.quad(b3,b2,b1,b0,color);this.quad(f3,f2,b2,b3,'#d2c19e');this.quad(b0,b1,f1,f0,'#877767');this.quad(f0,f3,b3,b0,color);this.quad(f2,f1,b1,b2,color);
  }
  }
- upload(gl){
+ upload(gl,buffer=null){
  // Each triangle vertex carries a barycentric coordinate and the three visible-edge flags.
- // This is generated once at load time; the scene is static and needs no per-frame rebuilding.
+ // Pass an existing buffer to update it instead of allocating a new one every frame.
  const data=new Float32Array(this.v.length/9*15);let target=0;
  for(let t=0;t<this.edges.length;t++){
   const mask=this.edges[t];
@@ -84,7 +84,7 @@ export class Mesh {
    for(let k=0;k<3;k++)data[target++]=mask[k];
   }
  }
- const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+ const b=buffer||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,buffer?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
  return {buffer:b,n:this.v.length/9};
 }
 }
@@ -96,10 +96,14 @@ const cropMap=(names,bounds,cell)=>Object.fromEntries(names.map((n,i)=>{const [l
 const HERO=cropMap(HERO_NAMES,HERO_BOUNDS,256);
 const PROP=cropMap(PROP_NAMES,PROP_BOUNDS,320);
 export class Renderer {
- constructor(canvas){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,powerPreference:'default'});if(!gl){this.software=true;this.ctx=canvas.getContext('2d',{alpha:true});this.gl=null;this.canvas=canvas;this.assets={};this.staticBuffers={};this.spriteList=[];this.cam={eye:[0,8,22],target:[0,2,0],fov:48};this.width=960;this.height=540;return;}this.gl=gl;this.canvas=canvas;this.meshProg=program(gl,V_MESH,F_MESH);this.spriteProg=program(gl,V_SPRITE,F_SPRITE);this.meshLoc={vp:gl.getUniformLocation(this.meshProg,'uVP'),model:gl.getUniformLocation(this.meshProg,'uModel'),ink:gl.getUniformLocation(this.meshProg,'uInkWidth')};this.spLoc={};for(const n of ['uVP','uCenter','uRight','uUp','uSize','uRect','uFlip','uTexture','uOpacity','uTilt'])this.spLoc[n]=gl.getUniformLocation(this.spriteProg,n);this.quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-0.5,0,0,1, 0.5,0,1,1, -0.5,1,0,0, -0.5,1,0,0, 0.5,0,1,1, 0.5,1,1,0]),gl.STATIC_DRAW);this.assets={};this.staticBuffers={};this.spriteList=[];this.cam={eye:[0,8,22],target:[0,2,0],fov:48};this.width=960;this.height=540;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);}
+ constructor(canvas){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,powerPreference:'default'});if(!gl){this.software=true;this.ctx=canvas.getContext('2d',{alpha:true});this.gl=null;this.canvas=canvas;this.assets={};this.staticBuffers={};this.dynamicMeshes={};this.spriteList=[];this.cam={eye:[0,8,22],target:[0,2,0],fov:48};this.width=960;this.height=540;return;}this.gl=gl;this.canvas=canvas;this.meshProg=program(gl,V_MESH,F_MESH);this.spriteProg=program(gl,V_SPRITE,F_SPRITE);this.meshLoc={vp:gl.getUniformLocation(this.meshProg,'uVP'),model:gl.getUniformLocation(this.meshProg,'uModel'),ink:gl.getUniformLocation(this.meshProg,'uInkWidth')};this.spLoc={};for(const n of ['uVP','uCenter','uRight','uUp','uSize','uRect','uFlip','uTexture','uOpacity','uTilt'])this.spLoc[n]=gl.getUniformLocation(this.spriteProg,n);this.quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-0.5,0,0,1, 0.5,0,1,1, -0.5,1,0,0, -0.5,1,0,0, 0.5,0,1,1, 0.5,1,1,0]),gl.STATIC_DRAW);this.assets={};this.staticBuffers={};this.dynamicMeshes={};this.spriteList=[];this.cam={eye:[0,8,22],target:[0,2,0],fov:48};this.width=960;this.height=540;gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);}
  async load(){const names={heroes:'./assets/hero-ink.png',props:'../duo/assets/props-atlas.png',boulder:'../duo/assets/boulder.png',colossus:'../duo/assets/colossus.png'};await Promise.all(Object.entries(names).map(async([name,path])=>{const image=new Image();image.src=path;await image.decode();if(this.software){this.assets[name]={image,width:image.width,height:image.height};return;}const gl=this.gl,tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);this.assets[name]={tex,width:image.width,height:image.height};}));
- // A small original radial opacity decal anchors the paper-like sprites to 3D ground.
+ this.loadShadow();
+ }
+ loadShadow(){
+ // A small original radial opacity decal anchors characters to 3D ground.
  // It is procedural lighting, not a replacement for the approved illustrated artwork.
+ if(this.assets.shadow)return;
  const shadow=document.createElement('canvas');shadow.width=64;shadow.height=64;
  const sg=shadow.getContext('2d');const grad=sg.createRadialGradient(32,32,4,32,32,30);
  grad.addColorStop(0,'rgba(28,38,33,.52)');grad.addColorStop(.55,'rgba(28,38,33,.32)');grad.addColorStop(1,'rgba(28,38,33,0)');
@@ -114,12 +118,18 @@ export class Renderer {
   this.assets.shadow={tex,width:64,height:64};}
  }
  addStatic(mode,mesh){if(this.software){this.staticBuffers[mode]={verts:new Float32Array(mesh.v),edges:mesh.edges};return}this.staticBuffers[mode]=mesh.upload(this.gl)}
+ setDynamic(mode,mesh){if(this.software){this.staticBuffers[mode]={verts:new Float32Array(mesh.v),edges:mesh.edges};return}const existing=this.staticBuffers[mode];this.staticBuffers[mode]=mesh.upload(this.gl,existing?.buffer)}
+ setDynamicMesh(key,mesh,transform={}){const t={x:0,y:0,z:0,scale:1,spin:0,...transform};if(this.software){this.dynamicMeshes[key]={verts:new Float32Array(mesh.v),edges:mesh.edges,transform:t};return}const existing=this.dynamicMeshes[key];this.dynamicMeshes[key]={buffer:mesh.upload(this.gl,existing?.buffer),n:mesh.v.length/9,transform:t}}
+ removeDynamicMesh(key){delete this.dynamicMeshes[key]}
  resize(){const dpr=Math.min(devicePixelRatio||1,2),rect=this.canvas.getBoundingClientRect();const w=Math.max(2,Math.round(rect.width*dpr)),h=Math.max(2,Math.round(rect.height*dpr));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h}this.width=w;this.height=h;if(this.gl)this.gl.viewport(0,0,w,h)}
  addSprite(asset,name,x,y,z,w,h,flip=false,opacity=1,fixed=false,lean=0){this.spriteList.push({asset,name,x,y,z,w,h,flip,opacity,fixed,lean});}
  addShadow(x,y,z,w=2,h=1.1,opacity=.9){this.spriteList.push({asset:'shadow',name:'full',x,y:y+.04,z,w,h,opacity,ground:true,flip:false,fixed:false});}
  setCamera(eye,target,fov=48){this.cam={eye,target,fov}}
  render(mode){this.resize();if(this.software)return this.renderSoftware(mode);const gl=this.gl;gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const {eye,target,fov}=this.cam;const look=lookAt(eye,target),vp=mul(perspective(fov,this.width/this.height),look.view);this.vp=vp;this.look=look;
  gl.disable(gl.BLEND);gl.useProgram(this.meshProg);gl.uniformMatrix4fv(this.meshLoc.vp,false,vp);gl.uniformMatrix4fv(this.meshLoc.model,false,IDENTITY);gl.uniform1f(this.meshLoc.ink,mode==='we'?1.5:1.32);const staticBuf=this.staticBuffers[mode];if(staticBuf){gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf.buffer);this.meshAttrs();gl.drawArrays(gl.TRIANGLES,0,staticBuf.n)}
+ // Dynamic meshes (animated characters, moving props) share the same toon shader.
+ for(const dm of Object.values(this.dynamicMeshes)){if(!dm||!dm.buffer)continue;const t=dm.transform||{};const m=modelAt(t.x||0,t.y||0,t.z||0,t.scale||1,t.spin||0);gl.uniformMatrix4fv(this.meshLoc.model,false,m);gl.bindBuffer(gl.ARRAY_BUFFER,dm.buffer);this.meshAttrs();gl.drawArrays(gl.TRIANGLES,0,dm.n)}
+ gl.uniformMatrix4fv(this.meshLoc.model,false,IDENTITY);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(this.spriteProg);gl.uniformMatrix4fv(this.spLoc.uVP,false,vp);gl.uniform3fv(this.spLoc.uRight,look.right);gl.uniform3fv(this.spLoc.uUp,look.up);gl.uniform1i(this.spLoc.uTexture,0);gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,16,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,16,8);
  this.spriteList.sort((a,b)=>((b.x-eye[0])**2+(b.y-eye[1])**2+(b.z-eye[2])**2)-((a.x-eye[0])**2+(a.y-eye[1])**2+(a.z-eye[2])**2));let current='';for(const s of this.spriteList){const art=this.assets[s.asset];if(!art)continue;const crop=s.asset==='heroes'?HERO[s.name]:s.asset==='props'?PROP[s.name]:[0,0,art.width,art.height];if(!crop)continue;if(current!==s.asset){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,art.tex);current=s.asset;}const [sx,sy,sw,sh]=crop;gl.uniform4f(this.spLoc.uRect,sx/art.width,sy/art.height,sw/art.width,sh/art.height);gl.uniform3fv(this.spLoc.uRight,s.ground?[1,0,0]:s.fixed?[1,0,0]:look.right);gl.uniform3fv(this.spLoc.uUp,s.ground?[0,0,-1]:s.fixed?[0,1,0]:look.up);gl.uniform3f(this.spLoc.uCenter,s.x,s.y,s.ground?s.z+s.h*.5:s.z);gl.uniform2f(this.spLoc.uSize,s.w,s.h);gl.uniform1f(this.spLoc.uFlip,Number(s.flip));gl.uniform1f(this.spLoc.uOpacity,s.opacity);gl.uniform1f(this.spLoc.uTilt,s.lean||0);gl.drawArrays(gl.TRIANGLES,0,6)}gl.depthMask(true);this.spriteList.length=0;}
 renderSoftware(mode){
@@ -136,6 +146,25 @@ renderSoftware(mode){
  const color='rgb('+[v[i+6],v[i+7],v[i+8]].map(k=>Math.round(clamp(k*band*255,0,255))).join(',')+')';
  actions.push({depth:(a.w+b.w+c.w)/3,kind:'tri',a,b,c,color,edgeMask:this.staticBuffers[mode].edges[i/27]||[1,1,1]});}
  const right=view.right,up=view.up;
+ // Dynamic meshes (software fallback): project their transformed triangles.
+ for(const dm of Object.values(this.dynamicMeshes)){
+  if(!dm||!dm.verts)continue;const t=dm.transform||{};const m=modelAt(t.x||0,t.y||0,t.z||0,t.scale||1,t.spin||0);
+  const dv=dm.verts;
+  for(let i=0;i<dv.length;i+=27){
+   const transformPt=(idx)=>{const x=dv[idx],y=dv[idx+1],z=dv[idx+2];
+    return {x:m[0]*x+m[4]*y+m[8]*z+m[12],y:m[1]*x+m[5]*y+m[9]*z+m[13],z:m[2]*x+m[6]*y+m[10]*z+m[14],
+     nx:m[0]*dv[idx+3]+m[4]*dv[idx+4]+m[8]*dv[idx+5],ny:m[1]*dv[idx+3]+m[5]*dv[idx+4]+m[9]*dv[idx+5],nz:m[2]*dv[idx+3]+m[6]*dv[idx+4]+m[10]*dv[idx+5],
+     c:[dv[idx+6],dv[idx+7],dv[idx+8]]};};
+   const a0=transformPt(i),b0=transformPt(i+9),c0=transformPt(i+18);
+   const a=projected(a0.x,a0.y,a0.z),b=projected(b0.x,b0.y,b0.z),c=projected(c0.x,c0.y,c0.z);
+   if(!a||!b||!c)continue;
+   if(Math.max(a.x,b.x,c.x)<-80||Math.min(a.x,b.x,c.x)>this.width+80||Math.max(a.y,b.y,c.y)<-80||Math.min(a.y,b.y,c.y)>this.height+80)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;if(Math.abs(dx*ey-dy*ex)<.1)continue;
+   const nx=a0.nx,ny=a0.ny,nz=a0.nz;const lt=Math.max(.12,(nx*-.48+ny*.9+nz*.6)/1.19);const band=lt>.78?1.12:lt>.38?.97:.72;
+   const color='rgb('+a0.c.map(k=>Math.round(clamp(k*band*255,0,255))).join(',')+')';
+   actions.push({depth:(a.w+b.w+c.w)/3,kind:'tri',a,b,c,color,edgeMask:dm.edges[i/27]||[1,1,1]});
+  }
+ }
  for(const s of this.spriteList){const art=this.assets[s.asset];if(!art)continue;const crop=s.asset==='heroes'?HERO[s.name]:s.asset==='props'?PROP[s.name]:[0,0,art.width,art.height];if(!crop)continue;
  if(s.ground){const center=projected(s.x,s.y,s.z),left=projected(s.x-s.w*.5,s.y,s.z),near=projected(s.x,s.y,s.z+s.h*.5);
   if(center&&left&&near){const rx=Math.max(2,Math.abs(center.x-left.x)),ry=Math.max(1.5,Math.abs(center.y-near.y));

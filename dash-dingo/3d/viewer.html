@@ -1,0 +1,129 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Dash Dingo — 3D Model Viewer</title>
+<style>html,body{margin:0;height:100%;background:#1a2a30;color:#fff;font-family:system-ui}canvas{display:block;width:100vw;height:100vh;touch-action:none}#info{position:fixed;top:8px;left:8px;background:#0008;padding:6px 10px;border-radius:8px;font-size:13px;max-width:min(92vw,420px)}#clips{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw}#clips button{background:#2f5f4f;color:#fff;border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}#clips button.on{background:#c97a3a}#opts{position:fixed;top:8px;right:8px;background:#0008;padding:6px 10px;border-radius:8px;font-size:13px;display:flex;gap:10px;align-items:center}</style></head>
+<body><canvas id="c"></canvas><div id="info">Dash 3D — caricamento…</div><div id="opts"><label><input id="cap" type="checkbox"> capsula</label><label><input id="auto" type="checkbox" checked> rotazione</label></div><div id="clips"></div>
+<script type="module">
+import {Renderer, Mesh} from '../hybrid/engine.mjs';
+import {buildDash, dashPose, DASH_CLIPS, CLIP_INFO} from './dash-model.mjs';
+import {BONES} from './rig.mjs';
+
+const canvas = document.querySelector('#c');
+const r = new Renderer(canvas);
+const info = document.querySelector('#info');
+const clips = document.querySelector('#clips');
+const capBox = document.querySelector('#cap');
+const autoBox = document.querySelector('#auto');
+capBox.checked = new URLSearchParams(location.search).has('capsule');
+
+let clip = 'idle', clock = 0, last = performance.now();
+let azimuth = 0.7, elevation = 0.36, dragging = false, lastX = 0, lastY = 0;
+
+function selectClip(name) {
+  clip = name;
+  for (const x of clips.children) x.classList.toggle('on', x.dataset.clip === clip);
+  info.textContent = `Dash 3D — ${clip} (${CLIP_INFO[clip].duration.toFixed(2)}s${CLIP_INFO[clip].loop ? ', loop' : ''}) · ${BONES.length} ossa · trascina per 360°`;
+}
+for (const name of DASH_CLIPS) {
+  const b = document.createElement('button');
+  b.textContent = name; b.dataset.clip = name;
+  b.onclick = () => selectClip(name);
+  clips.appendChild(b);
+}
+selectClip(new URLSearchParams(location.search).get('clip') || 'idle');
+addEventListener('keydown', e => {
+  const i = Number(e.key) - 1;
+  if (i >= 1 && i <= DASH_CLIPS.length) selectClip(DASH_CLIPS[i - 1]);
+});
+canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  azimuth -= (e.clientX - lastX) * 0.008;
+  elevation = Math.max(-0.25, Math.min(1.25, elevation + (e.clientY - lastY) * 0.006));
+  lastX = e.clientX; lastY = e.clientY;
+});
+canvas.addEventListener('pointerup', () => { dragging = false; });
+canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+// Collision capsule proxy: wireframe-style rods built from thin quads (same Mesh as the character).
+function capsuleMesh() {
+  const m = new Mesh(), R = 0.48, y0 = 0.48, y1 = 2.0, t = 0.012, col = '#5fe0b4', N = 8, K = 4;
+  const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  function segment(a, b) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const u = norm(d);
+    const ref = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    for (const w of [norm(cross(u, ref)), norm(cross(u, cross(u, ref)))]) {
+      const p = (pt, s) => [pt[0] + w[0] * t * s, pt[1] + w[1] * t * s, pt[2] + w[2] * t * s];
+      m.quad(p(a, 1), p(b, 1), p(b, -1), p(a, -1), col);
+    }
+  }
+  const pt = (y, r, a) => [r * Math.cos(a), y, r * Math.sin(a)];
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    segment(pt(y0, R, a), pt(y1, R, a));
+    let prev = [0, 0, 0];
+    for (let k = 1; k <= K; k++) {
+      const th = k / K * Math.PI / 2;
+      const p = pt(y0 - R * Math.cos(th), R * Math.sin(th), a);
+      segment(prev, p); prev = p;
+    }
+    prev = [0, y1 + R, 0];
+    for (let k = 1; k <= K; k++) {
+      const th = k / K * Math.PI / 2;
+      const p = pt(y1 + R * Math.sin(th), R * Math.cos(th), a);
+      segment(prev, p); prev = p;
+    }
+  }
+  for (const y of [y0, (y0 + y1) / 2, y1]) {
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2;
+      segment(pt(y, R, a), pt(y, R, b));
+    }
+  }
+  return m;
+}
+const CAPSULE = capsuleMesh();
+function groundMesh() {
+  const m = new Mesh(), R = 3.8, N = 24, y = -0.01, col = '#2c4047';
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2;
+    m.tri([0, y, 0], [R * Math.cos(b), y, R * Math.sin(b)], [R * Math.cos(a), y, R * Math.sin(a)], col, [0, 0, 0]);
+  }
+  return m;
+}
+const GROUND = groundMesh();
+// Toon contact shadow: two dark ellipses sitting just above the ground plane.
+function shadowMesh() {
+  const m = new Mesh(), y = 0.006, N = 20;
+  const p = (r, t) => [r * 0.98 * Math.cos(t), y, r * 0.52 * Math.sin(t)];
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2;
+    m.quad(p(0.0001, a), p(0.0001, b), p(0.58, b), p(0.58, a), '#16242a');
+    m.quad(p(0.58, a), p(0.58, b), p(1, b), p(1, a), '#1d2d33');
+  }
+  return m;
+}
+const SHADOW = shadowMesh();
+function merge(a, b) {
+  const out = new Mesh();
+  out.v = new Float32Array(a.v.length + b.v.length);
+  out.v.set(a.v, 0); out.v.set(b.v, a.v.length);
+  out.edges = a.edges.concat(b.edges);
+  return out;
+}
+
+const loop = ts => {
+  const dt = Math.min(0.05, (ts - last) / 1000);
+  last = ts;
+  clock += dt;
+  if (autoBox.checked && !dragging) azimuth += dt * 0.55;
+  const dash = buildDash(dashPose(clip, clock % CLIP_INFO[clip].duration));
+  let geo = merge(merge(merge(GROUND, SHADOW), dash), capBox.checked ? CAPSULE : new Mesh());
+  r.setDynamic('dash', geo);
+  const dist = 4.6, cy = Math.cos(elevation);
+  r.setCamera([dist * cy * Math.sin(azimuth), 1.2 + dist * Math.sin(elevation), dist * cy * Math.cos(azimuth)], [0, 1.2, 0], 42);
+  r.render('dash');
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+</script></body></html>
