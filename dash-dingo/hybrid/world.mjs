@@ -5,6 +5,12 @@ export const WE_GEMS=[{x:10,y:2.1},{x:25,y:2.55},{x:43,y:2.4},{x:61,y:3},{x:76,y
 export const WE_ENEMIES=[{x:26,a:23,b:31},{x:45,a:39,b:49},{x:78,a:72,b:82},{x:94,a:91,b:101}];
 export const NS_OBSTACLES=[{d:20,lane:0},{d:33,lane:-1},{d:44,lane:1},{d:58,lane:0},{d:72,lane:1},{d:87,lane:-1},{d:103,lane:0},{d:118,lane:-1},{d:133,lane:1},{d:147,lane:0}];
 export const NS_GEMS=[{d:12,lane:1},{d:31,lane:0},{d:50,lane:-1},{d:69,lane:1},{d:92,lane:-1},{d:119,lane:0},{d:143,lane:1}];
+// Breakable crates (gate-door asset) and floating totem shields. Drops are original rewards.
+export const WE_CRATES=[{x:12.5,y:0,drop:'relic'},{x:21.5,y:.55,drop:'relic'},{x:40.5,y:.35,drop:'shield'},{x:58,y:1,drop:'relic'},{x:72.5,y:.35,drop:'relic'},{x:84,y:.35,drop:'relic'},{x:93,y:.65,drop:'shield'},{x:100,y:.65,drop:'relic'}];
+export const WE_MASKS=[{x:30.5,y:2.35},{x:80.2,y:2.3}];
+export const NS_CRATES=[{d:18,lane:0,drop:'relic'},{d:40,lane:-.85,drop:'relic'},{d:64,lane:.85,drop:'shield'},{d:98,lane:0,drop:'relic'},{d:124,lane:-.85,drop:'relic'},{d:150,lane:.85,drop:'relic'}];
+export const NS_MASKS=[{d:52,lane:0}];
+export const BOSS_ARENA={min:1.6,max:25.2,floorY:0};
 const plants=[];
 function sceneryRock(m,x,z,s=1,seed=1){m.rock(x,0,z,.8*s,.6*s,seed,'#a49d83');if(seed%3===0)m.rock(x+.55*s,0,z-.2*s,.4*s,.3*s,seed+1,'#c7bd99')}
 function fallenPillar(m,x,z,len=2.8){m.box(x,.13,z,len,.45,.8,'#aaa68f');m.rock(x-len*.5,.1,z,.7,.5,20,'#c3b397')}
@@ -36,6 +42,19 @@ export function buildWE(){const m=new Mesh();plants.length=0;const cards=[];
  for(const [i,p] of WE_GEMS.entries()) cards.push({name:'gem',x:p.x,y:p.y,z:1.15,w:1.15,h:1.4,gemi:i});
  for(const p of [13,41,69,101])cards.push({name:'stone-pillar',x:p,y:.05,z:5.45,w:2,h:3.6});
  cards.push({name:'torch',x:103.5,y:.65,z:1.8,w:2.0,h:3.3});
+ return {mesh:m,cards};
+}
+export function buildBoss(){const m=new Mesh(),cards=[];
+ // Ruined arena: real 3D platform, columns and broken arches behind the guardian.
+ m.box(13.5,-1.4,0,27,1.4,9,'#9b8767');
+ m.box(13.5,-.16,0,27,.16,9.2,'#beb49a','#c8bda1');
+ m.box(13.5,-.7,-4.9,27,1.1,1.1,'#8b7c63','#a3967b');
+ for(const x of [0.4,6.2,13.2,20.2,26.6]){m.column(x,0,-4.4,4.2+r(x+3)*1.2,.65,'#bfb297')}
+ m.arch(6.4,0,-5.3,2.0,2.8,1.2,'#c7b89c');m.arch(20.4,0,-5.3,2.0,2.8,1.2,'#c7b89c');
+ for(let i=0;i<10;i++){const x=1+i*2.6,z=-5.6-r(i)*1.4;m.rock(x,0,z,.8+r(i)*.5,50+i,'#ada58d')}
+ for(const x of [2.5,9.5,16.5,24])cards.push({name:'plant',x,y:0,z:-3.4,w:2.8,h:1.85});
+ cards.push({name:'torch',x:7,y:.95,z:-3.2,w:1.9,h:3.2});cards.push({name:'torch',x:19,y:.95,z:-3.2,w:1.9,h:3.2});
+ cards.push({name:'stone-pillar',x:25.6,y:.05,z:1.4,w:1.8,h:3.2});
  return {mesh:m,cards};
 }
 export function buildNS(){const m=new Mesh(),cards=[];

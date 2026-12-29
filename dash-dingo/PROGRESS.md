@@ -2,8 +2,8 @@
 
 Specifica vincolante: [ROADMAP.md](ROADMAP.md). Aggiornare questo registro dopo ogni gate superato; non confondere attività iniziata con esito verificato.
 
-**Ultimo aggiornamento:** 2026-12-21  
-**Progressione accettata:** 0/100 (roadmap pronta, P0 da completare)  
+**Ultimo aggiornamento:** 2026-12-28  
+**Progressione accettata:** 0/100 (roadmap pronta, P0 da completare; build hybrid ampliata ma non accettata)  
 **Campagna definitiva:** 0/40 livelli accettati · 0/10 boss accettati · 0/120 frammenti verificati  
 **Prototipo precedente:** v0.3, distinto dalla campagna definitiva. Link storico: https://czekuns.github.io/Viral/dash-dingo/index.html — deployment attuale non verificato in questa sessione.
 
@@ -151,3 +151,10 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - `hybrid/engine.mjs` supporta lean dei billboard in WebGL2 e nel fallback Canvas. `hybrid/character-lab.html` permette di provare separatamente tutte le pose, corsa, salto, attacco e direzioni anche sullo smartphone. Link nel menu Hybrid 3D.
 - QA locale: test Node (`character.mjs`, geometria, ink) e Chromium (`character-lab-smoke.py` desktop/mobile, `smoke.py` WE/NS) superati; chiamate WebGL verificate con contesto simulato. Il rendering WebGL2 su GPU fisica e il percorso completo sono ancora da verificare.
 - Restano da disegnare nuovi frame naturali per accelerazione, frenata e movimenti in curva, ma non è stata inventata una nuova versione del protagonista.
+
+## Campagna hybrid a 3 capitoli — 28 dicembre 2026
+
+- Modifica locale in `dash-dingo/hybrid/` (non pubblicata in questa sessione): aggiunte casse da rompere (asset approvato `gate-door`), totem-scudo (`totem-small`), contatore reperti, terza arena con boss originale a 3 fasi (`boss.mjs`, sprite `colossus` e massi `boulder.png`) e salvataggio locale dei capitoli (`dash-hybrid-campaign-v1`). Aggiornati `world.mjs`, `game.mjs`, `index.html`, `README.md` e i test.
+- **Copyright:** nessun asset, nome, suono o personaggio di Crash Bandicoot è stato aggiunto. Il boss e le meccaniche usano solo grafica e codice originali del progetto.
+- **Verifiche:** `node --check hybrid/*.mjs`; `node hybrid/tests/geometry.mjs`, `boss.mjs`, `character.mjs`, `ink.mjs` PASS; suite storiche `test.mjs` 14/14, `combat.test.mjs`, `campaign-geometry.test.mjs` PASS. `hybrid/tests/smoke.py` eseguito in Chromium headless (landscape e portrait, fallback Canvas2D): WE, NS e boss si avviano, il personaggio si muove e salta, nessun errore JS; screenshot `boss-*.png`, `we-*.png`, `ns-*.png` ispezionati.
+- **Limiti:** test smoke eseguito con WebGL disabilitato; shader WebGL2 non provati su GPU fisica. Il boss non è stato giocato dall’inizio alla sconfitta in browser: la logica completa è coperta dal test unitario deterministico. La campagna definitiva resta **0/40 livelli accettati, 0/10 boss accettati, 0/120 frammenti**.

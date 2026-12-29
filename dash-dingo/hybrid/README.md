@@ -42,3 +42,12 @@ Questa è una **vertical slice**, non una campagna conclusa. Geometria 3D con de
 - Test: `node tests/character.mjs`, `python tests/character-lab-smoke.py`, oltre alla geometria, agli shader contract e allo smoke gameplay esistenti.
 
 **Limitazioni:** gli sprite side-on di corsa sono solo 2 e le pose N/S sono 4 per direzione; le deformazioni sono leggere, non generano nuove illustrazioni. Per passare da prototipo a animazione finale servono più fotogrammi originali coerenti e QA WebGL2 reale.
+
+## Campagna a 3 capitoli — 28 dicembre 2026
+
+- **Casse e totem:** 8 casse nel percorso WE e 6 nel percorso NS, costruite con l’asset illustrato già approvato `gate-door`; si rompono con l’attacco e assegnano un reperto, alcune rilasciano uno scudo totem (`totem-small`). I totem fluttuanti danno uno scudo che assorbe un colpo.
+- **Arena del guardiano:** terzo percorso giocabile, sbloccato completando WE e NS. Boss originale a 3 fasi derivato dal colosso illustrato già approvato: lancia 2, 3 e 4 massi (`boulder.png`), si inclina in avvertimento e diventa vulnerabile per una finestra dopo ogni raffica. `boss.mjs` contiene la logica pura; `index.html` aggiunge il pulsante 03 e il riepilogo dei capitoli.
+- **Salvataggio campagna:** localStorage `dash-hybrid-campaign-v1` ricorda i tre capitoli completati. Non cancella progressi esistenti di altri build.
+- **Copyright:** nessun personaggio, logo, musica, dialogo o livello di Crash Bandicoot è usato o copiato. Il protagonista è il dingo esploratore originale del progetto, il boss è il guardiano di roccia originale, casse/totem/massi sono meccaniche generiche e artwork già approvato dal progetto. Il gioco resta un platform d’avventura archeologica originale.
+- **Verifiche eseguite:** `node hybrid/tests/boss.mjs`, `geometry.mjs`, `character.mjs`, `ink.mjs`, `node --check` sui moduli; `smoke.py` in Chromium headless (landscape 1000×650 e portrait 390×844, fallback Canvas2D): avvio WE/NS, movimento, sblocco dell’arena, avvio boss, movimento e salto senza errori JS. Screenshot generati: `boss-landscape.png`, `boss-portrait.png`, `we-*.png`, `ns-*.png`.
+- **Limiti:** il salvataggio è locale al browser; il rendering WebGL2 non è stato collaudato su GPU fisica in questa sessione; il test smoke usa il fallback Canvas2D. La campagna definitiva della roadmap resta **0/40 livelli accettati**.
