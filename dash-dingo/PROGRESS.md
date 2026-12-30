@@ -226,3 +226,9 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - Riuso di `buildWE` (mesh 3D + sprite cards) da `hybrid/world.mjs`; asset `hero-ink.png` copiato in `3d/assets/`.
 - **Verifiche:** `node --check` su engine.mjs e we.mjs PASS; test Chromium headless (WebGL disabilitato) PASS: nessun errore JS, nessun 404 (solo favicon), screenshot `/tmp/we_slice.png` ispezionato, personaggio renderizzato (11907 vertici).
 - **Limiti:** DD-3D-04 non dichiarato completo; mancano gemme/collezionabili interattivi, nemici con hitbox, checkpoint, traguardo, HUD completo, asset ambientali definitivi, misure FPS. WebGL2 su GPU fisica non testato.
+
+## Feedback visivo 30 dicembre 2026 — PROTOTIPO NON APPROVATO
+
+Il committente, dopo aver provato la build aggiornata, riferisce **«Non vedo nessuna diversità»**. Il commit `469f258` ha ripristinato il vecchio sprite 2D di Dash nei tre prototipi 3D, lasciando immutati gli scenari low-poly, ed ha aggiunto supporto UV non ancora utilizzato nella grafica di default. **Non è un miglioramento visivo della build richiesta**; il lavoro DD-3D-03/04/05 non supera l'accettazione artistica anche se i test automatici passano.
+
+**Istruzione per @simoneapps:** non dichiarare l'intervento completato e non aggirare il problema alternando sprite 2D e primitive procedurali. Preparare una nuova proposta di Dash come **modello 3D rifinito da pipeline artistica reale** (es. Blender/Blockbench → GLB), silhouette e volto coerenti con le reference approvate, ottime proporzioni, texture dipinte, toon shading e outline. Mostrare screenshot **dal gameplay vero** WE e NS, viste frontale/posteriore/laterale, più demo mobile. Non modificare la campagna finché il look del protagonista non viene validato. Il vecchio 2D resta soltanto riferimento visivo/fallback, non soluzione finale. Nessun aggiornamento dello stato accettato (0/40).
