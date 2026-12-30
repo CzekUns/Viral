@@ -180,6 +180,15 @@ Data · milestone e stato · commit · livelli/boss/frammenti accettati · test 
 - **Verifiche eseguite:** `node --check hybrid/*.mjs`; `geometry.mjs`, `boss.mjs`, `character.mjs`, `ink.mjs`, `test.mjs` 14/14, `combat.test.mjs`, `campaign-geometry.test.mjs` tutti PASS. `hybrid/tests/smoke.py` PASS in Chromium headless landscape e portrait con backend software (WE, NS, boss avviati; nessun errore JS). Il test WebGL2 su GPU fisica e gli FPS su telefono non sono stati misurati.
 - **Stato migrazione:** DD-3D-01 completato; DD-3D-02 (architettura e pipeline GLB) è il prossimo passo. Nessun modello 3D nuovo dichiarato. Campagna definitiva sempre **0/40**.
 
+## Vertical slice WE/NS/Boss 3D — 30 dicembre 2026 (DD-3D-04/05/06)
+
+- Personaggio Dash ripristinato come sprite 2D illustrato (hero-ink.png) su ambienti 3D, conforme alla direzione artistica approvata (niente modelli low-poly cubettati per il protagonista). Animazione via `hybrid/character.mjs` (squash/stretch, pose atlas).
+- Ambienti e attori secondari (nemici, casse, totem, gemme, colosso) restano mesh 3D low-poly toon-shaded.
+- Renderer esteso con supporto texture UV (per futura cartapesta) ma non usato di default.
+- Touch overlay base su WE/NS/boss; HUD+FPS.
+- Verifiche: `node --check` PASS; Playwright headless PASS per WE/NS/boss senza errori JS; WebGL2 disponibile.
+- Limiti: WebGL2 su GPU fisica e Android non testati; campagna definitiva 0/40.
+
 ## Vertical slice WE/NS/Boss 3D — 29 dicembre 2026 (DD-3D-04/05/06)
 
 - Aggiunto `3d/boss.html` + `3d/boss.mjs`: arena 3D da `buildBoss`, colosso 3D con telegraph e 3 fasi (riuso `hybrid/boss.mjs`), rocce, vulnerabilità, attacco, HUD+FPS, touch overlay.

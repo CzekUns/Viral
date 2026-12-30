@@ -1,6 +1,7 @@
 import {Renderer} from '../hybrid/engine.mjs';
 import {buildNS, NS_OBSTACLES, NS_GEMS, NS_CRATES, NS_MASKS} from '../hybrid/world.mjs';
 import {buildDash, dashPose, CLIP_INFO} from './dash-model.mjs';
+import {makeCharacterAnimator, animateCharacter } from '../hybrid/character.mjs';
 import {buildCritter, buildGem, buildCrate, buildTotem, buildColossus} from './actors.mjs';
 
 const canvas = document.getElementById('view');
@@ -22,9 +23,11 @@ const state = {
   clip: 'run', clipTime: 0, faceBack: true,
 };
 let keys = {left:false, right:false, up:false, down:false, jump:false, attack:false};
+let characterAnimator = null, characterPose = null;
 let tap = {jump:false, attack:false};
 let camera = {eye:[0,6,8], target:[0,2,-20], fov:55};
 let last = 0, clock = 0, shake = 0, paused = false;
+characterAnimator = makeCharacterAnimator('ns');
 let clipTime = 0, currentClip = 'run';
 
 let fpsAcc = 0, fpsFrames = 0, fpsValue = 0, fpsTimer = 0;
@@ -125,6 +128,7 @@ function step(dt) {
   const info = CLIP_INFO[clip];
   if (info && !info.loop && clipTime > info.duration) { clipTime = info.duration; }
   state.clip = clip;
+  characterPose = animateCharacter(characterAnimator, state, dt, keys);
 }
 
 const gemMesh = buildGem();
@@ -165,6 +169,10 @@ function renderNS() {
   }
   // Shadow.
   renderer.addShadow(p.lane, 0, -p.d + .05, 2.0, 1.15, .9);
+  // Character as 2D illustrated sprite.
+  if (characterPose) {
+    renderer.addSprite('heroes', characterPose.frame, p.lane * 2.5, 0.12 + characterPose.lift, -p.d, characterPose.width, characterPose.height, false, characterPose.opacity, false, characterPose.lean);
+  }
 }
 
 function loop(ts) {
@@ -175,11 +183,6 @@ function loop(ts) {
   if (fpsTimer >= 0.5) { fpsValue = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; fpsTimer = 0; }
   if (!paused) {
     step(dt);
-    const pose = dashPose(currentClip, clipTime);
-    const mesh = buildDash(pose);
-    // Dash runs toward -Z (away from camera): spin PI so we see his back.
-    const spin = Math.PI;
-    renderer.setDynamicMesh('hero', mesh, {x: state.lane, y: state.y, z: -state.d, spin});
   }
   // Camera: chase from behind (positive Z), look ahead into depth.
   if (state) {

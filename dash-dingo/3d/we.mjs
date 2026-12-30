@@ -1,6 +1,7 @@
 import {Renderer} from '../hybrid/engine.mjs';
 import {buildWE, WE_SEGMENTS, WE_GEMS, WE_ENEMIES, WE_CRATES, WE_MASKS} from '../hybrid/world.mjs';
 import {buildDash, dashPose, CLIP_INFO} from './dash-model.mjs';
+import {makeCharacterAnimator, animateCharacter } from '../hybrid/character.mjs';
 import {buildCritter, buildGem, buildCrate, buildTotem, buildCheckpoint} from './actors.mjs';
 
 const canvas = document.getElementById('view');
@@ -24,9 +25,11 @@ const state = {
   clip: 'idle', clipTime: 0,
 };
 let keys = {left:false, right:false, up:false, down:false, jump:false, attack:false};
+let characterAnimator = null, characterPose = null;
 let tap = {jump:false, attack:false};
 let camera = {eye:[-2,7.2,23], target:[3,2,0], fov:52};
 let last = 0, clock = 0, shake = 0, paused = false;
+characterAnimator = makeCharacterAnimator('we');
 let clipTime = 0, currentClip = 'idle';
 
 // FPS tracking.
@@ -114,6 +117,7 @@ function step(dt) {
   const info = CLIP_INFO[clip];
   if (info && !info.loop && clipTime > info.duration) { clipTime = info.duration; }
   state.clip = clip;
+  characterPose = animateCharacter(characterAnimator, p, dt, keys);
 }
 
 const gemMesh = buildGem();
@@ -161,6 +165,10 @@ function renderWE() {
   // Ground shadow
   const groundY = onPlatform(p.x)?.y ?? 0;
   renderer.addShadow(p.x, groundY, p.z + .05, 2.0, 1.15, .9);
+  // Character as 2D illustrated sprite (conforme direzione artistica).
+  if (characterPose) {
+    renderer.addSprite('heroes', characterPose.frame, p.x, p.y + characterPose.lift, p.z + .05, characterPose.width, characterPose.height, p.face < 0, characterPose.opacity, false, characterPose.lean);
+  }
 }
 
 function loop(ts) {
@@ -172,9 +180,6 @@ function loop(ts) {
   if (fpsTimer >= 0.5) { fpsValue = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; fpsTimer = 0; }
   if (!paused) {
     step(dt);
-    const pose = dashPose(currentClip, clipTime);
-    const mesh = buildDash(pose);
-    renderer.setDynamicMesh('hero', mesh, {x: state.x, y: state.y, z: state.z, spin: state.face < 0 ? Math.PI : 0});
   }
   if (state) {
     const p = state;

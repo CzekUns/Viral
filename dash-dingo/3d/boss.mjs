@@ -1,6 +1,7 @@
 import {Renderer} from '../hybrid/engine.mjs';
 import {buildBoss, BOSS_ARENA} from '../hybrid/world.mjs';
 import {buildDash, dashPose, CLIP_INFO} from './dash-model.mjs';
+import {makeCharacterAnimator, animateCharacter } from '../hybrid/character.mjs';
 import {buildColossus, buildCrate} from './actors.mjs';
 import {createBossFight, tickBoss, isVulnerable, tryHitBoss, rockHitsPlayer, BOSS_MAX_HP} from '../hybrid/boss.mjs';
 
@@ -23,9 +24,11 @@ const state = {
 };
 const boss = createBossFight();
 let keys = {left:false, right:false, jump:false, attack:false};
+let characterAnimator = null, characterPose = null;
 let tap = {jump:false, attack:false};
 let camera = {eye:[13,7,18], target:[13,2,0], fov:50};
 let last = 0, clock = 0, shake = 0;
+characterAnimator = makeCharacterAnimator('we');
 let clipTime = 0, currentClip = 'idle';
 let fpsAcc=0, fpsFrames=0, fpsValue=0, fpsTimer=0;
 
@@ -81,6 +84,7 @@ function step(dt) {
   const info = CLIP_INFO[clip];
   if (info && !info.loop && clipTime > info.duration) clipTime = info.duration;
   state.clip = clip;
+  characterPose = animateCharacter(characterAnimator, state, dt, keys);
 }
 
 const colossusMesh = buildColossus(1.0);
@@ -97,6 +101,10 @@ function renderBoss() {
   // Remove old rocks.
   // (simple: not tracking removal; renderer keeps stale keys but harmless)
   renderer.addShadow(p.x, 0, p.z + .05, 2.0, 1.15, .9);
+  // Character as 2D illustrated sprite.
+  if (characterPose) {
+    renderer.addSprite('heroes', characterPose.frame, p.x, p.y + characterPose.lift, p.z + .05, characterPose.width, characterPose.height, p.face < 0, characterPose.opacity, false, characterPose.lean);
+  }
 }
 
 function loop(ts) {
@@ -107,9 +115,6 @@ function loop(ts) {
   if (fpsTimer >= 0.5) { fpsValue = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; fpsTimer = 0; }
   if (!state.paused) {
     step(dt);
-    const pose = dashPose(currentClip, clipTime);
-    const mesh = buildDash(pose);
-    renderer.setDynamicMesh('hero', mesh, {x: state.x, y: state.y, z: state.z, spin: state.face < 0 ? Math.PI : 0});
   }
   if (state) {
     const p = state;
